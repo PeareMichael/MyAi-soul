@@ -32,7 +32,6 @@ class Soul:
         return next((q for q in QUESTIONS if q.key not in self.answers), None)
 
     def answer_orientation(self, key: str, answer: str):
-        self._require_engine()
         question = next((q for q in QUESTIONS if q.key == key), None)
         if question is None:
             raise ValueError("Unknown orientation question")
@@ -41,6 +40,7 @@ class Soul:
             raise ValueError("An answer cannot be empty")
         if key in self.answers:
             raise ValueError("Orientation answers are locked once saved")
+        self._require_engine()
         self.answers[key] = {"question": question.prompt, "answer": answer, "recorded_at": self._now()}
         self.store.write("orientation", self.answers)
         if self.orientation_complete:
