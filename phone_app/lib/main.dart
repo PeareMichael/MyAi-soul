@@ -701,7 +701,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         ChatMessage(role: 'system', content: 'Interpret new information as MyAI Personality before it is committed to Brain Memory. Preserve the factual content and uncertainty. Do not invent details.'),
         ChatMessage(role: 'user', content: const PersonalityGeneratorBuilder().buildMemoryInterpretationPrompt(currentProfile: profile, topic: topic, rawInformation: raw)),
       ], maxTokens: 220);
-      final processedRecord = 'Original information supplied: $raw\n\nPersonality interpretation: $interpreted';
+      // Memory receives only the Personality-processed record. The raw input\n      // is used as evidence for interpretation, not copied into Memory.\n      final processedRecord = 'Personality-processed memory record:\n$interpreted';
       await store.addMemory(topic, processedRecord);
       memoryController.clear();
       topicController.clear();
