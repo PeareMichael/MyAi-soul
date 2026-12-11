@@ -1,0 +1,33 @@
+# MyAI – The Foundation 0.03 local Android engine
+
+This branch replaces hosted inference with a real llama.cpp model running on the Android phone.
+
+## Target phone
+
+The initial target is the Sony Xperia L3 (Android 8.1, 3 GB RAM, MediaTek MT6762). The app uses the Android API 26-compatible `llama_flutter_android` plugin and CPU inference. The phone's available memory varies, so successful loading and acceptable speed must be confirmed on the physical handset.
+
+## Free local model
+
+- SmolLM2 360M Instruct, Q4_K_M GGUF (approximately 271 MB).
+- Downloaded once from Hugging Face when the user taps Download.
+- No hosted inference, API key, subscription, account, daily quota or paid fallback.
+- Chat works offline after the model is downloaded.
+- Model is intentionally small; response quality is limited compared with a large cloud model.
+
+The app uses a 1,024-token context and two CPU threads as a conservative starting configuration. If the device cannot load the model, the app reports the error and does not silently switch to a remote service.
+
+## Personal data
+
+Orientation answers, memories, personality profile and chat history are stored in the app's private SQLite database. They are not uploaded by this app.
+
+## Personality development
+
+The ten open-ended orientation answers create a tentative starting profile. The profile is refreshed every five user messages using orientation answers, recent conversations, saved memories and the previous profile. It remains revisable rather than fixed.
+
+## Build
+
+The GitHub Actions workflow resolves Flutter dependencies, runs static analysis and tests, generates the Android project wrapper, and builds a debug APK. The APK is published as a short-lived Actions artifact for testing. This is not accepted as a release until it is installed and tested on the actual Xperia L3.
+
+## Important test limitation
+
+GitHub-hosted CI cannot prove that the model loads or performs well on the Xperia L3. Real-device checks are required for first model download, model loading, ten-question orientation, offline chat, persistence after force-close/reopen, memory updates, thermal behaviour and memory pressure.
