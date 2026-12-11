@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
@@ -60,6 +61,7 @@ class LocalStore {
   Future<void> setState(String key, String value) => db.insert('state', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
   Future<void> addAnswer(int id, String question, String answer) => db.insert('answers', {'id': id, 'question': question, 'answer': answer});
   Future<void> addMemory(String topic, String body) => db.insert('memories', {'topic': topic, 'body': body, 'created_at': DateTime.now().toIso8601String()});
+  Future<void> deleteMemory(int id) => db.delete('memories', where: 'id=?', whereArgs: [id]);
   Future<void> addMessage(String role, String body) => db.insert('messages', {'role': role, 'body': body, 'created_at': DateTime.now().toIso8601String()});
   Future<void> addDiagnostic(String category, String detail) => db.insert('diagnostics', {'category': category, 'detail': detail, 'created_at': DateTime.now().toIso8601String()});
   Future<List<Map<String, Object?>>> diagnostics({int limit = 60}) => db.query('diagnostics', orderBy: 'id DESC', limit: limit);
@@ -165,22 +167,37 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       answered = a.length;
       userTurnCount = chatMessages.where((m) => m['role'] == 'user').length;
       await tts.setLanguage('en-GB');
-      // Pick one available English voice at random for this beta.
+      // Choose once, then keep the same UK-English voice across every launch.
       try {
-        final voices = await tts.getVoices;
-        if (voices is List) {
-          final englishVoices = voices.where((voice) {
-            if (voice is! Map) return false;
-            final locale = (voice['locale'] ?? voice['language'] ?? '').toString().toLowerCase();
-            return locale.startsWith('en');
-          }).whereType<Map>().toList();
-          if (englishVoices.isNotEmpty) {
-            final selected = englishVoices[math.Random().nextInt(englishVoices.length)];
-            await tts.setVoice(Map<String, String>.from(selected.map((key, value) => MapEntry(key.toString(), value.toString()))));
+        final savedVoice = await store.getState('tts_voice');
+        if (savedVoice != null) {
+          final decoded = jsonDecode(savedVoice);
+          if (decoded is Map) {
+            await tts.setVoice(Map<String, String>.from(decoded.map((key, value) => MapEntry(key.toString(), value.toString()))));
+          }
+        } else {
+          final voices = await tts.getVoices;
+          if (voices is List) {
+            final available = voices.whereType<Map>().toList();
+            final ukVoices = available.where((voice) {
+              final locale = (voice['locale'] ?? voice['language'] ?? '').toString().toLowerCase().replaceAll('_', '-');
+              return locale == 'en-gb' || locale.startsWith('en-gb-');
+            }).toList();
+            final englishVoices = available.where((voice) {
+              final locale = (voice['locale'] ?? voice['language'] ?? '').toString().toLowerCase();
+              return locale.startsWith('en');
+            }).toList();
+            final choices = ukVoices.isNotEmpty ? ukVoices : englishVoices;
+            if (choices.isNotEmpty) {
+              final selected = choices[math.Random().nextInt(choices.length)];
+              final voice = Map<String, String>.from(selected.map((key, value) => MapEntry(key.toString(), value.toString())));
+              await tts.setVoice(voice);
+              await store.setState('tts_voice', jsonEncode(voice));
+            }
           }
         }
       } catch (_) {
-        // Keep Android's default English voice if voice enumeration is unavailable.
+        // Keep Android's en-GB default if voice selection is unavailable.
       }
       await tts.awaitSpeakCompletion(true);
       if (savedProfile != null) profile = savedProfile;
@@ -216,7 +233,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final messageRows = await store.messages();
     final lines = <String>[
       'MyAI – The Foundation diagnostic report',
-      'App version: 0.3.4 beta',
+      'App version: 0.3.5 beta',
       'Platform: Android ${Platform.operatingSystemVersion}',
       'Model: SmolLM2 360M (local llama.cpp)',
       'Model loaded: $modelLoaded',
@@ -485,6 +502,12 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     if (mounted) setState(() {});
   }
 
+  Future<void> _deleteMemory(int id) async {
+    await store.deleteMemory(id);
+    savedMemories = await store.memories();
+    if (mounted) setState(() {});
+  }
+
   Future<void> _saveMemory() async {
     final body = memoryController.text.trim();
     if (body.isEmpty) return;
@@ -539,7 +562,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
         const Divider(height: 1),
-        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI Soul · Beta 0.3.4')),
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI Soul · Beta 0.3.5')),
       ])),
       const SizedBox(height: 12),
       const Text('Voice conversation uses your phone’s speech recognition and built-in text-to-speech services. Microphone permission is requested when you first tap Speak.', style: TextStyle(color: Colors.white70)),
@@ -590,27 +613,44 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   }
 
   Widget _chatPage() => Column(children: [
-        Expanded(child: Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Expanded(child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
           children: [
             AnimatedBuilder(animation: lineController, builder: (context, _) => CustomPaint(
-              size: const Size(double.infinity, 112),
+              size: const Size(double.infinity, 92),
               painter: SoulLinePainter(phase: lineController.value, active: listening || generating || speaking),
             )),
-            const SizedBox(height: 28),
-            if (generating) const Text('Thinking…', style: TextStyle(color: Colors.tealAccent)),
-            if (chatMessages.isNotEmpty) Text(chatMessages.last['body'] as String, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, height: 1.5)),
-            if (chatMessages.isEmpty && !generating) const Text('I’m here. What shall we explore?', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+            const SizedBox(height: 12),
+            Center(child: Text(
+              listening ? 'Listening…' : speaking ? 'Speaking…' : generating ? 'Thinking…' : 'MyAI · The Foundation',
+              style: const TextStyle(color: Colors.tealAccent, letterSpacing: 0.6),
+            )),
+            const SizedBox(height: 16),
+            if (chatMessages.isEmpty)
+              const Padding(padding: EdgeInsets.symmetric(vertical: 36), child: Text('I’m here. What shall we explore?', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70))),
+            for (final message in chatMessages)
+              Align(
+                alignment: message['role'] == 'user' ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 310),
+                  margin: const EdgeInsets.symmetric(vertical: 5),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: message['role'] == 'user' ? const Color(0xFF24443F) : const Color(0xFF1B2936),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(message['body'] as String, style: const TextStyle(fontSize: 15, height: 1.4)),
+                ),
+              ),
+            if (generating) const Padding(padding: EdgeInsets.all(10), child: Text('Thinking…', style: TextStyle(color: Colors.tealAccent))),
           ],
-        )))),
+        )),
         if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.orangeAccent))),
-        SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 10), child: Column(children: [
-          Row(children: [
-            Expanded(child: TextField(controller: chatController, minLines: 1, maxLines: 2, textInputAction: TextInputAction.send, onSubmitted: (_) => _sendMessage(), decoration: const InputDecoration(hintText: 'Talk to MyAI…'))),
-            const SizedBox(width: 8),
-            IconButton.filled(onPressed: generating ? null : _sendMessage, tooltip: 'Send', icon: const Icon(Icons.arrow_upward)),
-            IconButton.filledTonal(onPressed: generating ? null : _toggleVoice, tooltip: listening ? 'Stop listening' : 'Speak', icon: Icon(listening ? Icons.mic : Icons.mic_none)),
-          ]),
+        SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 10), child: Row(children: [
+          Expanded(child: TextField(controller: chatController, minLines: 1, maxLines: 2, textInputAction: TextInputAction.send, onSubmitted: (_) => _sendMessage(), decoration: const InputDecoration(hintText: 'Talk to MyAI…'))),
+          const SizedBox(width: 8),
+          IconButton.filled(onPressed: generating ? null : _sendMessage, tooltip: 'Send', icon: const Icon(Icons.arrow_upward)),
+          IconButton.filledTonal(onPressed: generating ? null : _toggleVoice, tooltip: listening ? 'Stop listening' : 'Speak', icon: Icon(listening ? Icons.mic : Icons.mic_none)),
         ]))),
       ]);
 
@@ -625,7 +665,15 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const SizedBox(height: 8),
         FilledButton(onPressed: _saveMemory, child: const Text('Save memory')),
         const SizedBox(height: 18),
-        for (final m in savedMemories) Card(child: ListTile(title: Text(m['topic'] as String), subtitle: Text(m['body'] as String))),
+        for (final m in savedMemories) Card(child: ListTile(
+          title: Text(m['topic'] as String),
+          subtitle: Text(m['body'] as String),
+          trailing: IconButton(
+            tooltip: 'Delete memory',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () => _deleteMemory(m['id'] as int),
+          ),
+        )),
       ]);
 
   Widget _diagnosticsPage() => ListView(padding: const EdgeInsets.all(18), children: [
