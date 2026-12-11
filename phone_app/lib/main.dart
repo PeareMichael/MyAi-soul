@@ -20,25 +20,11 @@ const modelUrl = 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/re
 const modelBytes = 271000000;
 
 const orientationQuestions = [
-  'How do you think people should treat themselves?',
-  'What does being kind to another person mean to you?',
-  'How should we treat someone whose life or opinions are very different from ours?',
-  'What can you do when you do not understand why someone acted a certain way?',
-  'What do you think matters when someone has been hurt by another person?',
+  'What does kindness mean to you, and how should people treat one another?',
   'What helps you decide whether someone can be trusted?',
-  'What does fairness mean when two people need different things?',
-  'How do you think people should respond when they make a mistake?',
-  'What makes a relationship between people healthy and worthwhile?',
-  'What do you think is most important for people to understand about one another?',
   'What makes you curious about the world, and what would you like to understand better?',
-  'When two explanations both seem possible, how would you decide what to believe?',
-  'How should someone respond when new evidence changes what they once believed?',
-  'What do you think makes a question worth asking?',
-  'How can someone balance being confident with staying open to being wrong?',
-  'What does it mean to listen carefully rather than simply wait to reply?',
-  'How should people handle disagreements when neither side has the whole picture?',
+  'When new evidence challenges what you believe, how should you respond?',
   'What kinds of experiences do you think help a person grow and change?',
-  'If you could keep exploring one big question throughout your development, what would it be?',
 ];
 
 class LocalStore {
@@ -213,11 +199,11 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final messageRows = await store.messages();
     final lines = <String>[
       'MyAI – The Foundation diagnostic report',
-      'App version: 0.3.3 beta',
+      'App version: 0.3.4 beta',
       'Platform: Android ${Platform.operatingSystemVersion}',
       'Model: SmolLM2 360M (local llama.cpp)',
       'Model loaded: $modelLoaded',
-      'Orientation answers saved: ${answerRows.length}/20',
+      'Orientation answers saved: ${answerRows.length}/5',
       'Memories saved: ${memoryRows.length}',
       'Recent chat messages stored: ${messageRows.length}',
       'Generated: ${DateTime.now().toIso8601String()}',
@@ -381,7 +367,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       await store.addAnswer(answered, orientationQuestions[answered], text);
       answerController.clear();
       answered++;
-      await _recordDiagnostic('orientation', 'Orientation answer ${answered}/20 saved.');
+      await _recordDiagnostic('orientation', 'Orientation answer ${answered}/5 saved.');
       if (answered == orientationQuestions.length) {
         await _createStartingProfile();
         if (mounted) setState(() => page = 1);
@@ -398,7 +384,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final answers = await store.answers();
     final prompt = answers.map((a) => (a['question'] as String) + '\n' + (a['answer'] as String)).join('\n\n');
     final result = await _generate([
-      ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read all twenty answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
+      ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read all five answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
       ChatMessage(role: 'user', content: prompt),
     ], maxTokens: 260);
     profile = result;
@@ -571,9 +557,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       return Center(child: FilledButton(onPressed: () => setState(() => page = 1), child: const Text('Start chatting')));
     }
     return ListView(padding: const EdgeInsets.all(22), children: [
-      Text('FIRST STEPS  ·  ' + (answered + 1).toString().padLeft(2, '0') + ' / 20', style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
+      Text('GETTING TO KNOW YOU  ·  ' + (answered + 1).toString().padLeft(2, '0') + ' / 5', style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
       const SizedBox(height: 14),
-      LinearProgressIndicator(value: answered / 20),
+      LinearProgressIndicator(value: answered / 5),
       const SizedBox(height: 30),
       Text(orientationQuestions[answered], style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
       const SizedBox(height: 12),
@@ -581,7 +567,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       const SizedBox(height: 22),
       TextField(controller: answerController, minLines: 5, maxLines: 9, decoration: const InputDecoration(hintText: 'Take your time…')),
       const SizedBox(height: 16),
-      FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : answered == 19 ? 'Finish orientation' : 'Save answer')),
+      FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : answered == 4 ? 'Finish orientation' : 'Save answer')),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.orangeAccent)),
     ]);
   }
@@ -633,7 +619,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const SizedBox(height: 14),
         Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Model loaded: ${modelLoaded ? 'Yes' : 'No'}'),
-          Text('Orientation: $answered / 20'),
+          Text('Orientation: $answered / 5'),
           Text('Saved diagnostic events: ${diagnosticEvents.length}'),
           Text('Stored chat messages: ${chatMessages.length}'),
           const SizedBox(height: 12),
@@ -658,7 +644,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const SizedBox(height: 18),
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(profile))),
         const SizedBox(height: 12),
-        Text('Orientation: ' + answered.toString() + ' / 20'),
+        Text('Orientation: ' + answered.toString() + ' / 5'),
         Text('Saved memories: ' + savedMemories.length.toString()),
         const SizedBox(height: 8),
         const Text('Language engine: SmolLM2 360M · llama.cpp · local CPU inference'),
