@@ -35,13 +35,16 @@ jobs:
         run: flutter test
       - name: Generate Android project files
         run: flutter create --platforms=android --org com.myaifoundation --project-name myai_foundation .
+      - name: Add voice recognition permissions
+        run: |
+          sed -i '/<application/i\\    <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n    <uses-permission android:name="android.permission.INTERNET" />\\n    <queries>\\n        <intent>\\n            <action android:name="android.speech.RecognitionService" />\\n        </intent>\\n    </queries>' android/app/src/main/AndroidManifest.xml
       - name: Set Android minimum SDK
         run: sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/' android/app/build.gradle.kts
       - name: Build debug APK
         run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
-          name: myai-foundation-0.3.2-android-debug
+          name: myai-foundation-0.3.3-android-debug
           path: phone_app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
