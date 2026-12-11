@@ -65,3 +65,12 @@ This build is generated from the final 0.3.1 beta commit.
 ## Orientation continuity
 
 The orientation contains twenty questions. When updating from an earlier beta with ten saved answers, the app retains those answers and continues at question eleven rather than repeating them. The profile is rebuilt after all twenty answers have been completed.
+
+
+## 0.3.5 twenty-question orientation continuity correction
+
+- Restores the full twenty open-ended orientation questions. The 0.3.4 voice-interface branch had shortened the list to five; this correction restores the original nineteen-question set and adds a twentieth question about ongoing curiosity and development.
+- Existing SQLite orientation answers, chat history, memories and personality profile remain in the same database. The app continues from the number of answers already saved, rather than restarting orientation.
+- Updates progress and diagnostics to report twenty questions, and the Flutter test now asserts all twenty questions are present.
+- Keeps the 0.3.4 voice input, spoken replies, animated line, diagnostics and voice selection changes.
+- Requires a fresh install/update test on the Sony Xperia L3; CI success alone cannot verify model loading or speech-service availability on the handset.
