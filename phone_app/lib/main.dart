@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
@@ -85,7 +86,7 @@ class MyAiApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'MyAI – The Foundation',
+        title: 'MyAI Soul',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,
@@ -109,7 +110,7 @@ class FoundationHome extends StatefulWidget {
   State<FoundationHome> createState() => _FoundationHomeState();
 }
 
-class _FoundationHomeState extends State<FoundationHome> {
+class _FoundationHomeState extends State<FoundationHome> with SingleTickerProviderStateMixin {
   final store = LocalStore();
   final controller = LlamaController();
   final stt.SpeechToText speech = stt.SpeechToText();
@@ -119,6 +120,8 @@ class _FoundationHomeState extends State<FoundationHome> {
   final memoryController = TextEditingController();
   final topicController = TextEditingController();
   final scrollController = ScrollController();
+  late final AnimationController lineController;
+  bool speaking = false;
 
   bool ready = false;
   bool downloading = false;
@@ -143,11 +146,13 @@ class _FoundationHomeState extends State<FoundationHome> {
   @override
   void initState() {
     super.initState();
+    lineController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1250))..repeat();
     _start();
   }
 
   @override
   void dispose() {
+    lineController.dispose();
     answerController.dispose();
     chatController.dispose();
     memoryController.dispose();
@@ -285,9 +290,12 @@ class _FoundationHomeState extends State<FoundationHome> {
   Future<void> _speakReply(String reply) async {
     try {
       await tts.stop();
+      if (mounted) setState(() => speaking = true);
       await tts.speak(reply);
+      if (mounted) setState(() => speaking = false);
       await _recordDiagnostic('voice_reply', 'Text-to-speech reply completed.');
     } catch (e) {
+      if (mounted) setState(() => speaking = false);
       await _recordDiagnostic('tts_error', 'Text-to-speech failed (${e.runtimeType}).');
     }
   }
@@ -433,7 +441,7 @@ class _FoundationHomeState extends State<FoundationHome> {
       final recent = chatMessages.length > 8 ? chatMessages.sublist(chatMessages.length - 8) : chatMessages;
       final memoryText = savedMemories.take(5).map((m) => (m['topic'] as String) + ': ' + (m['body'] as String)).join('\n');
       final messages = <ChatMessage>[
-        ChatMessage(role: 'system', content: 'You are MyAI – The Foundation. Be curious, thoughtful, honest and concise. You are a developing AI system, not a human; do not claim consciousness or human feelings. Never invent memories. Use the tentative personality profile as context, not a rigid script. Profile: ' + profile + '\nUser-provided memories:\n' + memoryText),
+        ChatMessage(role: 'system', content: 'You are MyAI Soul. Be curious, thoughtful, honest and concise. You are a developing AI system, not a human; do not claim consciousness or human feelings. Never invent memories. Use the tentative personality profile as context, not a rigid script. Profile: ' + profile + '\nUser-provided memories:\n' + memoryText),
       ];
       for (final m in recent) {
         messages.add(ChatMessage(role: m['role'] as String, content: m['body'] as String));
@@ -491,7 +499,7 @@ class _FoundationHomeState extends State<FoundationHome> {
       appBar: AppBar(
         title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('MyAI', style: TextStyle(fontWeight: FontWeight.bold)),
-          Text('THE FOUNDATION', style: TextStyle(fontSize: 10, letterSpacing: 1.4)),
+          Text('SOUL', style: TextStyle(fontSize: 10, letterSpacing: 1.4)),
         ]),
         actions: [
           IconButton(
@@ -528,7 +536,7 @@ class _FoundationHomeState extends State<FoundationHome> {
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
         const Divider(height: 1),
-        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI – The Foundation · Beta 0.3.3')),
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI Soul · Beta 0.3.4')),
       ])),
       const SizedBox(height: 12),
       const Text('Voice conversation uses your phone’s speech recognition and built-in text-to-speech services. Microphone permission is requested when you first tap Speak.', style: TextStyle(color: Colors.white70)),
@@ -579,39 +587,27 @@ class _FoundationHomeState extends State<FoundationHome> {
   }
 
   Widget _chatPage() => Column(children: [
-        Expanded(child: ListView.builder(
-          controller: scrollController,
-          padding: const EdgeInsets.all(14),
-          itemCount: chatMessages.length + (generating ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (index >= chatMessages.length) return const Padding(padding: EdgeInsets.all(12), child: Text('MyAI is thinking…', style: TextStyle(color: Colors.tealAccent)));
-            final m = chatMessages[index];
-            final isUser = m['role'] == 'user';
-            return Align(
-              alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 320),
-                margin: const EdgeInsets.symmetric(vertical: 6),
-                padding: const EdgeInsets.all(13),
-                decoration: BoxDecoration(color: isUser ? const Color(0xFF28584F) : const Color(0xFF1B2936), borderRadius: BorderRadius.circular(15)),
-                child: Text(m['body'] as String),
-              ),
-            );
-          },
-        )),
+        Expanded(child: Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedBuilder(animation: lineController, builder: (context, _) => CustomPaint(
+              size: const Size(double.infinity, 112),
+              painter: SoulLinePainter(phase: lineController.value, active: listening || generating || speaking),
+            )),
+            const SizedBox(height: 28),
+            if (generating) const Text('Thinking…', style: TextStyle(color: Colors.tealAccent)),
+            if (chatMessages.isNotEmpty) Text(chatMessages.last['body'] as String, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, height: 1.5)),
+            if (chatMessages.isEmpty && !generating) const Text('I’m here. What shall we explore?', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+          ],
+        )))),
         if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.orangeAccent))),
         SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 10), child: Column(children: [
           Row(children: [
-            Expanded(child: TextField(controller: chatController, minLines: 1, maxLines: 3, textInputAction: TextInputAction.send, onSubmitted: (_) => _sendMessage(), decoration: const InputDecoration(hintText: 'Send a message…'))),
+            Expanded(child: TextField(controller: chatController, minLines: 1, maxLines: 2, textInputAction: TextInputAction.send, onSubmitted: (_) => _sendMessage(), decoration: const InputDecoration(hintText: 'Talk to MyAI…'))),
             const SizedBox(width: 8),
-            IconButton.filled(onPressed: generating ? null : _sendMessage, tooltip: 'Send message', icon: const Icon(Icons.send)),
+            IconButton.filled(onPressed: generating ? null : _sendMessage, tooltip: 'Send', icon: const Icon(Icons.arrow_upward)),
+            IconButton.filledTonal(onPressed: generating ? null : _toggleVoice, tooltip: listening ? 'Stop listening' : 'Speak', icon: Icon(listening ? Icons.mic : Icons.mic_none)),
           ]),
-          const SizedBox(height: 8),
-          SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
-            onPressed: generating ? null : _toggleVoice,
-            icon: Icon(listening ? Icons.mic : Icons.mic_none),
-            label: Text(listening ? 'Listening… tap to stop' : voiceMode ? 'Voice conversation on · tap to stop' : 'Speak to MyAI'),
-          )),
         ]))),
       ]);
 
@@ -667,4 +663,27 @@ class _FoundationHomeState extends State<FoundationHome> {
         const SizedBox(height: 8),
         const Text('Language engine: SmolLM2 360M · llama.cpp · local CPU inference'),
       ]);
+}
+
+
+class SoulLinePainter extends CustomPainter {
+  final double phase;
+  final bool active;
+  SoulLinePainter({required this.phase, required this.active});
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0xFF71C7B2)..strokeWidth = 2.4..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
+    final path = Path();
+    final mid = size.height / 2;
+    for (var x = 0.0; x <= size.width; x += 2) {
+      final envelope = math.pow(math.sin(math.pi * x / size.width), 0.55).toDouble();
+      final wave = math.sin((x / size.width * 5.5 * math.pi) + phase * math.pi * 2);
+      final harmonic = math.sin((x / size.width * 11 * math.pi) - phase * math.pi * 3) * 0.28;
+      final y = mid + (wave + harmonic) * envelope * (active ? 27 : 7);
+      if (x == 0) { path.moveTo(x, y); } else { path.lineTo(x, y); }
+    }
+    canvas.drawPath(path, paint);
+  }
+  @override
+  bool shouldRepaint(covariant SoulLinePainter old) => old.phase != phase || old.active != active;
 }
