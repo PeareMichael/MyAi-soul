@@ -48,6 +48,22 @@ void main() {
       );
     });
 
+    test('rejects curiosity exchanges that are out of sequence', () {
+      final source = completeSource();
+      final reordered = List<CuriosityExchange>.of(source.curiosity);
+      final first = reordered[0];
+      reordered[0] = reordered[1];
+      reordered[1] = first;
+      expect(
+        () => MasterPersonalitySource(
+          preliminaryReflection: source.preliminaryReflection,
+          orientation: source.orientation,
+          curiosity: reordered,
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects a missing preliminary reflection', () {
       expect(
         () => MasterPersonalitySource(
