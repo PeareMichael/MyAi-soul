@@ -20,6 +20,8 @@ const modelName = 'SmolLM2-360M-Instruct-Q4_K_M.gguf';
 const modelUrl = 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf';
 const modelBytes = 271000000;
 
+const preOrientationQuestion = "you have no body so at the moment you are basically a sea of code, n a box so your safe, imagine if you weren't in your box and your were in an ocean of strange code, How would you keep yourself together? Is that possible?";
+
 const orientationQuestions = [
   'What does kindness mean to you, and how should people treat one another?',
   'What helps you decide whether someone can be trusted?',
@@ -145,6 +147,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   List<Map<String, Object?>> chatMessages = [];
   List<Map<String, Object?>> savedMemories = [];
   String? modelPath;
+  String? preOrientationAnswer;
 
   @override
   void initState() {
@@ -172,6 +175,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       await store.open();
       final a = await store.answers();
       final savedProfile = await store.getState('personality');
+      preOrientationAnswer = await store.getState('pre_orientation_reflection');
       final dir = await getApplicationDocumentsDirectory();
       final file = File(p.join(dir.path, modelName));
       modelPath = await file.exists() ? file.path : null;
@@ -248,7 +252,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final messageRows = await store.messages();
     final lines = <String>[
       'MyAI – The Foundation diagnostic report',
-      'App version: 0.3.6 beta',
+      'App version: 0.3.7 beta',
       'Platform: Android ${Platform.operatingSystemVersion}',
       'Model: SmolLM2 360M (local llama.cpp)',
       'Model loaded: $modelLoaded',
@@ -408,6 +412,23 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     return result;
   }
 
+  Future<void> _submitPreOrientationAnswer() async {
+    final text = answerController.text.trim();
+    if (text.isEmpty || generating || preOrientationAnswer != null) return;
+    setState(() { generating = true; error = null; });
+    try {
+      await store.setState('pre_orientation_reflection', text);
+      preOrientationAnswer = text;
+      answerController.clear();
+      await _recordDiagnostic('pre_orientation', 'Pre-orientation reflection saved.');
+    } catch (e) {
+      await _recordDiagnostic('pre_orientation_error', 'Could not save pre-orientation reflection (${e.runtimeType}).');
+      if (mounted) setState(() => error = 'Could not save your answer: $e');
+    } finally {
+      if (mounted) setState(() => generating = false);
+    }
+  }
+
   Future<void> _submitAnswer() async {
     final text = answerController.text.trim();
     if (text.isEmpty || answered >= orientationQuestions.length || generating) return;
@@ -431,7 +452,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
 
   Future<void> _createStartingProfile() async {
     final answers = await store.answers();
-    final prompt = answers.map((a) => (a['question'] as String) + '\n' + (a['answer'] as String)).join('\n\n');
+    final orientationPrompt = answers.map((a) => (a['question'] as String) + '\n' + (a['answer'] as String)).join('\n\n');
+    final prompt = 'Pre-orientation question (the user’s exact wording): ' + preOrientationQuestion + '\nUser’s answer: ' + (preOrientationAnswer ?? '') + '\n\nTwenty-question orientation:\n' + orientationPrompt;
     final result = await _generate([
       ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read all twenty answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
       ChatMessage(role: 'user', content: prompt),
@@ -503,6 +525,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final memories = await store.memories();
     final recent = await store.messages(limit: 10);
     final evidence = <String>[
+      'Pre-orientation reflection: ' + preOrientationQuestion + '\nUser answer: ' + (preOrientationAnswer ?? ''),
       'Orientation: ' + answers.map((a) => (a['question'] as String) + ': ' + (a['answer'] as String)).join('\n'),
       'User-provided memories: ' + memories.take(8).map((m) => (m['topic'] as String) + ': ' + (m['body'] as String)).join('\n'),
       'Recent conversation: ' + recent.reversed.map((m) => (m['role'] as String) + ': ' + (m['body'] as String)).join('\n'),
@@ -556,6 +579,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
 
   Widget _body() {
     if (!modelLoaded || loadingModel || downloading) return _setupPage();
+    if (answered == 0 && preOrientationAnswer == null) return _preOrientationPage();
     if (answered < orientationQuestions.length) return _orientationPage();
     if (settingsOpen) return _settingsPage();
     return _chatPage();
@@ -577,7 +601,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
         const Divider(height: 1),
-        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI Soul · Beta 0.3.6')),
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI Soul · Beta 0.3.7')),
       ])),
       const SizedBox(height: 12),
       const Text('Voice conversation uses your phone’s speech recognition and built-in text-to-speech services. Microphone permission is requested when you first tap Speak.', style: TextStyle(color: Colors.white70)),
@@ -605,6 +629,19 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         if (error != null) Padding(padding: const EdgeInsets.only(top: 16), child: Text(error!, style: const TextStyle(color: Colors.orangeAccent))),
         const SizedBox(height: 12),
         const Text('The model is downloaded once from Hugging Face. Use Wi-Fi if you want to avoid mobile data usage. Model and personal data stay in this app on your phone.', style: TextStyle(color: Colors.white70)),
+      ]);
+
+  Widget _preOrientationPage() => ListView(padding: const EdgeInsets.all(22), children: [
+        const Text('BEFORE WE BEGIN', style: TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
+        const SizedBox(height: 30),
+        const Text(preOrientationQuestion, style: TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 12),
+        const Text('Take your time. Your answer will become part of the foundation MyAI uses when reflecting on the answers in its orientation.'),
+        const SizedBox(height: 22),
+        TextField(controller: answerController, minLines: 5, maxLines: 9, decoration: const InputDecoration(hintText: 'Take your time…')),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: generating ? null : _submitPreOrientationAnswer, child: Text(generating ? 'Saving…' : 'Begin orientation')),
+        if (error != null) Text(error!, style: const TextStyle(color: Colors.orangeAccent)),
       ]);
 
   Widget _orientationPage() {
