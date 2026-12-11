@@ -1,6 +1,6 @@
 import pytest
 
-fastapi = pytest.importorskip("fastapi")
+pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 from soul.webapp import app
 
@@ -23,4 +23,4 @@ def test_homepage_serves_mobile_interface():
 
 def test_api_rejects_blank_orientation_answer():
     response = client.post("/api/orientation", json={"key": "kindness", "answer": " "})
-    assert response.status_code == 422
+    assert response.status_code == 400
