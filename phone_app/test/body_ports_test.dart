@@ -6,7 +6,7 @@ void main() {
     expect(BodyModuleStatus.disconnected, isNot(BodyModuleStatus.ready));
     const message = BodyChatMessage(role: 'assistant', content: 'Hello');
     const question = BodyOrientationQuestion(index: 0, prompt: 'What matters to you?');
-    const memory = BodyMemory(
+    final memory = BodyMemory(
       id: 1,
       topic: 'general',
       content: 'A saved note',
