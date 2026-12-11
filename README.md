@@ -1,50 +1,73 @@
-# MyAI – The Foundation | Soul 0.0
+# MyAI – The Foundation | Soul 0.01 Beta
 
-**Soul 0.0 is the standalone mind core.** It deliberately has no Android interface, face, voice, or body. Those belong to later layers and must not be mixed into this repository's first milestone.
+**Soul 0.01 adds a phone-friendly web app to the preserved Soul 0.0 mind core.** The interface includes orientation, conversation, user-managed memories, a developing-personality view, and model status. It is a self-hosted beta, not a finished autonomous mind.
 
-This first implementation provides:
-- A language-model adapter (local GGUF through optional `llama-cpp-python`).
-- A 10-question open-ended orientation.
-- An orientation-derived personality foundation, stored separately from memories.
-- Persistent, source-preserving memories and conversation history.
-- A conversation pipeline that retrieves relevant memories and uses the personality profile.
-- A deterministic fallback so the project can be run and tested before a model is installed.
-
-## Quick start
+## Run the beta
 
 Requires Python 3.10+.
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
-pip install -e .
-python -m soul
+pip install -e ".[web]"
+python -m soul.webapp
 ```
 
-To enable a local GGUF model:
+Open http://127.0.0.1:8000 in a browser. On Android, the phone and computer must be on the same trusted Wi-Fi network; start the server with `MYAI_HOST=0.0.0.0 python -m soul.webapp` (PowerShell: `$env:MYAI_HOST="0.0.0.0"; python -m soul.webapp`) and open `http://COMPUTER-LAN-IP:8000` on the phone. You can then use the browser's **Add to Home Screen** option. Do not expose this development server to the public internet.
+
+## Enable real local AI
+
+The default is explicitly labelled demo mode. To enable real responses, install a compatible local GGUF model and the optional backend:
 
 ```bash
-pip install -e ".[local]"
-python -m soul --model /absolute/path/to/model.gguf
+pip install -e ".[web,local]"
 ```
 
-The model is loaded locally. No API key, paid API, or cloud inference is used. The GGUF model is not bundled in this repository.
+Set `MYAI_MODEL_PATH` to the absolute path of your GGUF instruction model before starting the server. For example on macOS/Linux:
+
+```bash
+export MYAI_MODEL_PATH="/absolute/path/to/model.gguf"
+python -m soul.webapp
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:MYAI_MODEL_PATH="C:\\path\\to\\model.gguf"
+python -m soul.webapp
+```
+
+The model is not bundled. Model size and speed depend on the computer. The app does not call a cloud AI provider.
+
+## Hosting
+
+A Render blueprint is included as an optional deployment route. Review the service plan, persistent disk cost, privacy and security settings before deploying. Do not publish this app without HTTPS and appropriate access controls: the beta currently has no user login, and anyone who can reach the service may be able to access its data.
 
 ## Data and privacy
 
-By default, Soul writes its JSON state to `~/.myai-soul/`. Override this with `--data-dir`. Keep this directory private; it contains personal orientation answers, memories, and conversations.
+By default, JSON state is stored in `~/.myai-soul/`; set `MYAI_DATA_DIR` to change it. Orientation answers, personality profile, memories and chat history are kept separately. Keep the data directory private and back it up securely.
 
-## Current milestone and honest limits
+## Checkpoint 0.01 scope
 
-This is a working **core prototype**, not a finished autonomous mind and not proof of consciousness. The fallback engine is for wiring and tests only; meaningful open-ended conversation requires a compatible local instruction model. Model performance depends on the machine and selected GGUF. Orientation profile generation is model-assisted and should be reviewed as an interpretation, never treated as an objective diagnosis.
+- Responsive, installable-style web interface for mobile browsers.
+- Ten-question orientation and orientation-derived initial profile.
+- Chat connected to the Soul conversation pipeline.
+- Separate user-managed memory list and profile view.
+- API status panel indicating demo versus local-model mode.
+- Local JSON persistence; no authentication in this first beta.
 
-## Project structure
+## Test
 
-- `soul/`: runnable core package.
-- `tests/`: automated tests.
-- `docs/ARCHITECTURE.md`: system boundaries and next milestones.
+```bash
+pip install -e ".[web,test]"
+pytest -q
+```
 
 ## Version preservation
 
-Every significant milestone gets a new version/tag and an archived release. Do not overwrite previous releases. Soul 0.0 is the first standalone core milestone.
+Soul 0.0 remains the original core checkpoint. Soul 0.01 is a separate beta branch/checkpoint. Every accepted change from now on receives the next sequential version number (0.02, 0.03, …), a separate Git checkpoint/tag and release notes. Never overwrite earlier checkpoints; test changes before accepting them and retain the last working version as fallback.
+
+## Honest limitations
+
+This is an early beta. It is not proof of consciousness or an independently autonomous being. The fallback engine is only for wiring checks; meaningful conversation requires a compatible local instruction model. The current interface has no account system, remote authentication, or multi-user isolation. The optional Render setup is not a public launch recommendation without security work.
