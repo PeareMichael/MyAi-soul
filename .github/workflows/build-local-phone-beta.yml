@@ -60,7 +60,7 @@ jobs:
         run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
-          name: myai-foundation-0.3.9-android-debug
+          name: myai-foundation-0.4.0-android-debug
           path: phone_app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -75,8 +75,8 @@ jobs:
             echo "Skipping release: a newer commit is already on this branch."
             exit 0
           fi
-          RELEASE_TAG="v0.3.9-personality-0.0.1-${GITHUB_SHA::7}"
+          RELEASE_TAG="v0.4.0-${GITHUB_SHA::7}"
           gh release create "$RELEASE_TAG" build/app/outputs/flutter-apk/app-debug.apk \
-            --title "MyAI – The Foundation 0.3.9 (Personality 0.0.1 · ${GITHUB_SHA::7})" \
-            --notes "Corrected 0.3.9 Android build using Brain 0.0.1 and Personality Generator 0.0.1. Built and tested by GitHub Actions from commit $GITHUB_SHA." \
+            --title "MyAI – The Foundation 0.4.0 (${GITHUB_SHA::7})" \
+            --notes "MyAI – The Foundation 0.4.0 Android build, continuing from the tested 0.3.9 foundation. Built and tested by GitHub Actions from commit $GITHUB_SHA." \
             --target "$GITHUB_SHA"
