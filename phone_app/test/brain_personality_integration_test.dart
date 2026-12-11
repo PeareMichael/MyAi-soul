@@ -35,8 +35,9 @@ void main() {
     });
   });
 
-  test('Brain retrieves relevant memories and prepares Personality-first memory prompts', () {
+  test('Brain 0.0.1 retrieves relevant memories and prepares Personality-first memory prompts', () {
     const brain = FoundationBrainCore();
+    expect(FoundationBrainCore.version, '0.0.1');
     final memories = [
       BodyMemory(id: 1, topic: 'Astronomy', content: 'I enjoy learning about distant galaxies.', createdAt: DateTime.utc(2026)),
       BodyMemory(id: 2, topic: 'Cooking', content: 'I like baking bread.', createdAt: DateTime.utc(2026)),
