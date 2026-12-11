@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'chat_reply.dart';
+
 const modelName = 'SmolLM2-360M-Instruct-Q4_K_M.gguf';
 const modelUrl = 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf';
 const modelBytes = 271000000;
@@ -144,6 +146,11 @@ class _FoundationHomeState extends State<FoundationHome> {
       if (modelPath != null) {
         await _loadModel();
       }
+      // Rebuild a missing profile from the answers already saved on this phone.
+      // Never restart or repeat orientation just because the profile is absent.
+      if (answered >= orientationQuestions.length && savedProfile == null && modelLoaded) {
+        await _createStartingProfile();
+      }
       if (mounted) setState(() => ready = true);
     } catch (e) {
       if (mounted) setState(() { error = 'Could not start local storage: $e'; ready = true; });
@@ -246,6 +253,28 @@ class _FoundationHomeState extends State<FoundationHome> {
     await store.setState('personality', profile);
   }
 
+  Future<String> _generateChatReply(List<ChatMessage> messages) async {
+    final first = messages.isNotEmpty ? messages.first : null;
+    final reply = await _generate(messages);
+    if (!isGenericRefusal(reply)) return reply;
+
+    // Some small local models over-refuse ordinary conversation. Retry once
+    // with the same context and an explicit instruction to answer benign input.
+    final retryMessages = List<ChatMessage>.from(messages);
+    if (first != null && first.role == 'system') {
+      retryMessages[0] = ChatMessage(
+        role: 'system',
+        content: first.content +
+            '\nThe user is making an ordinary, harmless conversational request. '
+            'Answer it directly and naturally. Do not give a generic refusal. '
+            'If it is a greeting, greet the user.',
+      );
+    }
+    final retry = await _generate(retryMessages);
+    if (!isGenericRefusal(retry)) return retry;
+    return "I'm here. I couldn't form a useful reply just then. Could you try saying that another way?";
+  }
+
   Future<void> _sendMessage() async {
     final text = chatController.text.trim();
     if (text.isEmpty || generating) return;
@@ -265,7 +294,7 @@ class _FoundationHomeState extends State<FoundationHome> {
       for (final m in recent) {
         messages.add(ChatMessage(role: m['role'] as String, content: m['body'] as String));
       }
-      final reply = await _generate(messages);
+      final reply = greetingReply(text) ?? await _generateChatReply(messages);
       await store.addMessage('assistant', reply);
       if (mounted) setState(() => chatMessages.add({'role': 'assistant', 'body': reply}));
       userTurnCount++;

@@ -2,7 +2,7 @@ name: Build MyAI local phone beta
 
 on:
   push:
-    branches: [beta/0.3-local-phone-engine]
+    branches: ["beta/**"]
     paths:
       - 'phone_app/**'
       - '.github/workflows/build-local-phone-beta.yml'

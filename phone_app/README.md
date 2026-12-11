@@ -1,4 +1,4 @@
-# MyAI – The Foundation 0.03 local Android engine
+# MyAI – The Foundation 0.3.1 local Android beta
 
 This branch replaces hosted inference with a real llama.cpp model running on the Android phone.
 
@@ -31,3 +31,11 @@ The GitHub Actions workflow resolves Flutter dependencies, runs static analysis 
 ## Important test limitation
 
 GitHub-hosted CI cannot prove that the model loads or performs well on the Xperia L3. Real-device checks are required for first model download, model loading, ten-question orientation, offline chat, persistence after force-close/reopen, memory updates, thermal behaviour and memory pressure.
+
+
+## 0.3.1 text-chat and orientation continuity fix
+
+- Ordinary greetings are answered directly so a basic "hello" cannot be blocked by a small-model refusal.
+- If the local model produces a generic refusal for an ordinary chat turn, MyAI retries once with the same conversation and a clearer benign-chat instruction.
+- The existing SQLite database name and Android application identity are unchanged. Existing orientation answers, personality profile, memories and chat history remain on the device and are reused after updating.
+- If all ten orientation answers exist but the saved profile is missing, the app rebuilds the profile from those saved answers; it does not ask the orientation questions again.
