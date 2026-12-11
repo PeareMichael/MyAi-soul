@@ -3,8 +3,8 @@ import 'package:myai_foundation/main.dart';
 import 'package:myai_foundation/chat_reply.dart';
 
 void main() {
-  test('orientation contains exactly five open-ended questions', () {
-    expect(orientationQuestions.length, 5);
+  test('orientation contains exactly twenty open-ended questions', () {
+    expect(orientationQuestions.length, 20);
     expect(orientationQuestions.every((q) => q.endsWith('?')), isTrue);
   });
 
