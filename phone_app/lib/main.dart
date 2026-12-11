@@ -17,7 +17,7 @@ import 'package:sqflite/sqflite.dart';
 import 'chat_reply.dart';
 import 'brain/foundation_brain_core.dart';
 import 'shared/module_data.dart';
-import 'package:myai_master_personality/myai_master_personality.dart';
+import 'package:myai_personality_generator/myai_personality_generator.dart';
 
 const modelName = 'SmolLM2-360M-Instruct-Q4_K_M.gguf';
 const modelUrl = 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf';
@@ -448,7 +448,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   }
 
   Future<void> _restorePersonalitySession(List<Map<String, Object?>> legacyAnswers) async {
-    final saved = await store.getState('personality_session_0_0_0');
+    final saved = await store.getState('personality_session_0_0_1') ?? await store.getState('personality_session_0_0_0');
     if (saved != null) {
       personalitySession = MasterPersonalitySession.fromJson(Map<String, Object?>.from(jsonDecode(saved) as Map));
       return;
@@ -470,7 +470,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   }
 
   Future<void> _savePersonalitySession() async {
-    await store.setState('personality_session_0_0_0', jsonEncode(personalitySession.toJson()));
+    await store.setState('personality_session_0_0_1', jsonEncode(personalitySession.toJson()));
   }
 
   Future<void> _prepareCuriosityQuestion() async {
@@ -521,17 +521,17 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
 
   Future<void> _createStartingProfile() async {
     final source = personalitySession.buildSource(createdAt: DateTime.now());
-    await store.setState('personality_source_data_0_0_0', jsonEncode(source.toJson()));
-    await store.setState('master_personality_version', '0.0.0');
+    await store.setState('personality_source_data_0_0_1', jsonEncode(source.toJson()));
+    await store.setState('personality_generator_version', '0.0.1');
     final prompt = const MasterPersonalityBuilder().buildInitialCorePrompt(source);
     final result = await _generate([
       ChatMessage(role: 'system', content: 'Create the tentative, revisable starting personality core from the complete immutable master source. Respect every instruction in the source-building prompt.'),
       ChatMessage(role: 'user', content: prompt),
     ], maxTokens: 420);
     profile = result;
-    await store.setState('personality_core_0_0_0', profile);
+    await store.setState('personality_core_0_0_1', profile);
     await store.setState('personality', profile);
-    await _recordDiagnostic('personality', 'Master Personality 0.0.0 core created from all 41 source Q&A pairs.');
+    await _recordDiagnostic('personality', 'Personality Generator 0.0.1 core created from all 41 source Q&A pairs.');
   }
 
   Future<String> _generateChatReply(List<ChatMessage> messages) async {
@@ -600,10 +600,10 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   }
 
   Future<void> _refreshPersonality() async {
-    final answers = await store.answers();
     final memories = await store.memories();
     final recent = await store.messages(limit: 10);
-    final immutableSource = await store.getState('personality_source_data_0_0_0');
+    final immutableSource = await store.getState('personality_source_data_0_0_1') ??
+        await store.getState('personality_source_data_0_0_0');
     final experiencePrompt = brain.buildExperienceInterpretationPrompt(
       developingProfile: profile,
       recentConversation: recent.reversed.map((m) => BodyChatMessage(
@@ -611,18 +611,21 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         content: m['body'] as String,
       )).toList(),
     );
-    final evidence = <String>[
-      experiencePrompt,
-      'Immutable Master Personality 0.0.0 source (all 41 original Q&A pairs): ' + (immutableSource ?? 'Not yet completed.'),
-      'Original preliminary reflection: ' + preOrientationQuestion + '\n' + (preOrientationAnswer ?? ''),
-      'Original orientation answers: ' + answers.map((a) => (a['question'] as String) + ': ' + (a['answer'] as String)).join('\n'),
-      'Personality-interpreted Brain memories: ' + memories.take(8).map((m) => (m['topic'] as String) + ': ' + (m['body'] as String)).join('\n'),
-    ].join('\n\n');
+    final relevantMemories = memories.take(8).map((m) =>
+      (m['topic'] as String) + ': ' + (m['body'] as String)
+    ).join('\n');
+    final evolutionPrompt = const PersonalityGeneratorBuilder().buildEvolutionPrompt(
+      currentProfile: profile,
+      experienceInterpretation: experiencePrompt,
+      relevantMemories: relevantMemories,
+      immutableSourceJson: immutableSource ?? 'Not yet completed.',
+    );
     final updated = await _generate([
-      ChatMessage(role: 'system', content: 'You are the Personality interpretation stage. Update the evolving personality using Brain-retrieved experience. Keep the original Master Personality source immutable. Distinguish evidence from hypotheses, retain uncertainty and contradictions, and do not claim human feelings or consciousness. Write a compact, revisable profile.'),
-      ChatMessage(role: 'user', content: evidence),
-    ], maxTokens: 260);
+      ChatMessage(role: 'system', content: 'You are Personality Generator 0.0.1. Update the evolving personality from Brain-interpreted experiences and retrieved Memory. Keep the original 41-answer source immutable. Separate evidence from hypotheses, retain uncertainty and contradictions, and do not claim human feelings or consciousness.'),
+      ChatMessage(role: 'user', content: evolutionPrompt),
+    ], maxTokens: 300);
     profile = updated;
+    await store.setState('personality_core_0_0_1', profile);
     await store.setState('personality', profile);
     if (mounted) setState(() {});
   }
@@ -641,7 +644,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       final topic = topicController.text.trim().isEmpty ? 'general' : topicController.text.trim();
       final interpreted = await _generate([
         ChatMessage(role: 'system', content: 'Interpret new information as MyAI Personality before it is committed to Brain Memory. Preserve the factual content and uncertainty. Do not invent details.'),
-        ChatMessage(role: 'user', content: brain.buildMemoryInterpretationPrompt(developingProfile: profile, topic: topic, rawInformation: raw)),
+        ChatMessage(role: 'user', content: const PersonalityGeneratorBuilder().buildMemoryInterpretationPrompt(currentProfile: profile, topic: topic, rawInformation: raw)),
       ], maxTokens: 220);
       final processedRecord = 'Original information supplied: $raw\n\nPersonality interpretation: $interpreted';
       await store.addMemory(topic, processedRecord);
