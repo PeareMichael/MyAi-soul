@@ -460,7 +460,11 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     }
     for (final row in legacyAnswers) {
       if (personalitySession.preliminaryAnswer == null || personalitySession.orientationAnswers.length >= 20) break;
-      personalitySession.submitOrientationAnswer(row['answer'] as String);
+      final index = personalitySession.orientationAnswers.length;
+      personalitySession.orientationAnswers.add(PersonalityAnswer(
+        question: row['question'] as String? ?? orientationQuestions[index],
+        answer: row['answer'] as String,
+      ));
     }
     await _savePersonalitySession();
   }
@@ -637,7 +641,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         ChatMessage(role: 'system', content: 'Interpret new information as MyAI Personality before it is committed to Brain Memory. Preserve the factual content and uncertainty. Do not invent details.'),
         ChatMessage(role: 'user', content: brain.buildMemoryInterpretationPrompt(developingProfile: profile, topic: topic, rawInformation: raw)),
       ], maxTokens: 220);
-      await store.addMemory(topic, interpreted);
+      final processedRecord = 'Original information supplied: $raw\n\nPersonality interpretation: $interpreted';
+      await store.addMemory(topic, processedRecord);
       memoryController.clear();
       topicController.clear();
       savedMemories = await store.memories();
