@@ -188,7 +188,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           curiosityExchange = [];
         }
       }
-      curiosityQuestion = await store.getState('curiosity_pending_question');
+      final savedPendingQuestion = await store.getState('curiosity_pending_question');
+      curiosityQuestion = savedPendingQuestion != null && savedPendingQuestion.isNotEmpty ? savedPendingQuestion : null;
       answeringCuriosity = curiosityQuestion != null;
       final dir = await getApplicationDocumentsDirectory();
       final file = File(p.join(dir.path, modelName));
@@ -274,7 +275,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final messageRows = await store.messages();
     final lines = <String>[
       'MyAI – The Foundation diagnostic report',
-      'App version: 0.3.7 beta',
+      'App version: 0.3.8 beta',
       'Platform: Android ${Platform.operatingSystemVersion}',
       'Model: SmolLM2 360M (local llama.cpp)',
       'Model loaded: $modelLoaded',
@@ -485,9 +486,10 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   Future<void> _prepareCuriosityQuestion() async {
     if (curiosityExchange.length >= curiosityQuestionCount) return;
     final answers = await store.answers();
-    final orientationText = answers.map((a) => 'Question: ${a['question']}\\nAnswer: ${a['answer']}').join('\\n\\n');
-    final previous = curiosityExchange.map((item) => 'MyAI asked: ${item['question']}\\nUser answered: ${item['answer']}').join('\\n\\n');
-    final prompt = 'Pre-orientation reflection question: ${preOrientationQuestion}\\nUser answer: ${preOrientationAnswer ?? ''}\\n\\nOrientation answers so far:\\n${orientationText}\\n\\nYour earlier curiosity questions and answers:\\n${previous}\\n\\nYou have asked ${curiosityExchange.length} of ${curiosityQuestionCount} independent follow-up questions.';
+    final latest = answers.isEmpty ? null : answers.last;
+    final orientationText = latest == null ? 'No orientation answer is available yet.' : 'Latest orientation question: ${latest['question']}\\nLatest user answer: ${latest['answer']}';
+    final previous = curiosityExchange.map((item) => item['question']).join('\\n');
+    final prompt = 'Pre-orientation reflection question: ${preOrientationQuestion}\\nUser answer: ${preOrientationAnswer ?? ''}\\n\\nThe latest answer you have just received:\\n${orientationText}\\n\\nYour earlier curiosity questions (do not repeat them):\\n${previous}\\n\\nYou have asked ${curiosityExchange.length} of ${curiosityQuestionCount} independent follow-up questions.';
     final generated = await _generate([
       ChatMessage(role: 'system', content: 'You are MyAI, developing your own curious way of exploring ideas. Read the user’s answers and the preliminary reflection. Choose ONE specific detail, claim, example, uncertainty, contrast or unexpected idea that genuinely stands out to you. Ask one natural, open-ended follow-up question about that exact point. Let the preliminary reflection influence what kinds of things interest you, but base the question on a real detail in the answers. Do not ask a generic personality question, repeat an earlier question, invent details, mention that you are following instructions, or ask multiple questions. Output only the question, ending with a question mark.'),
       ChatMessage(role: 'user', content: prompt),
@@ -645,7 +647,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
         const Divider(height: 1),
-        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI Soul · Beta 0.3.7')),
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI Soul · Beta 0.3.8')),
       ])),
       const SizedBox(height: 12),
       const Text('Voice conversation uses your phone’s speech recognition and built-in text-to-speech services. Microphone permission is requested when you first tap Speak.', style: TextStyle(color: Colors.white70)),
