@@ -199,7 +199,7 @@ class _FoundationHomeState extends State<FoundationHome> {
     final messageRows = await store.messages();
     final lines = <String>[
       'MyAI – The Foundation diagnostic report',
-      'App version: 0.3.2 beta',
+      'App version: 0.3.3 beta',
       'Platform: Android ${Platform.operatingSystemVersion}',
       'Model: SmolLM2 360M (local llama.cpp)',
       'Model loaded: $modelLoaded',
@@ -223,6 +223,12 @@ class _FoundationHomeState extends State<FoundationHome> {
   }
 
   Future<void> _toggleVoice() async {
+    if (voiceMode && !listening) {
+      await tts.stop();
+      if (mounted) setState(() => voiceMode = false);
+      await _recordDiagnostic('voice', 'Voice conversation mode turned off.');
+      return;
+    }
     if (listening) {
       await speech.stop();
       if (mounted) setState(() { listening = false; voiceMode = false; });
@@ -601,6 +607,7 @@ class _FoundationHomeState extends State<FoundationHome> {
       ]);
 
   Widget _memoryPage() => ListView(padding: const EdgeInsets.all(18), children: [
+        TextButton.icon(onPressed: () => setState(() => page = 1), icon: const Icon(Icons.arrow_back), label: const Text('Back to settings')),
         const Text('Memories', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
         const Text('Things you choose to tell MyAI. Stored only on this phone.'),
         const SizedBox(height: 16),
@@ -614,6 +621,7 @@ class _FoundationHomeState extends State<FoundationHome> {
       ]);
 
   Widget _diagnosticsPage() => ListView(padding: const EdgeInsets.all(18), children: [
+        TextButton.icon(onPressed: () => setState(() => page = 1), icon: const Icon(Icons.arrow_back), label: const Text('Back to settings')),
         const Text('Diagnostics', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         const Text('MyAI records technical events on this phone to help identify problems during testing. It does not send anything automatically.'),
@@ -638,6 +646,7 @@ class _FoundationHomeState extends State<FoundationHome> {
       ]);
 
   Widget _profilePage() => ListView(padding: const EdgeInsets.all(22), children: [
+        TextButton.icon(onPressed: () => setState(() => page = 1), icon: const Icon(Icons.arrow_back), label: const Text('Back to settings')),
         const Text('Developing identity', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         const Text('This is a changing interpretation, not a fixed personality. It is refreshed as MyAI learns from later conversations and memories.'),
