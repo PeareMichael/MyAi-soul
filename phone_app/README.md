@@ -35,6 +35,8 @@ GitHub-hosted CI cannot prove that the model loads or performs well on the Xperi
 
 ## 0.3.1 text-chat and orientation continuity fix
 
+This build is generated from the final 0.3.1 beta commit.
+
 - Ordinary greetings are answered directly so a basic "hello" cannot be blocked by a small-model refusal.
 - If the local model produces a generic refusal for an ordinary chat turn, MyAI retries once with the same conversation and a clearer benign-chat instruction.
 - The existing SQLite database name and Android application identity are unchanged. Existing orientation answers, personality profile, memories and chat history remain on the device and are reused after updating.
