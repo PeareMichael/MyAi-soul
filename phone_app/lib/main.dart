@@ -504,8 +504,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       ChatMessage(role: 'user', content: prompt),
     ], maxTokens: 90);
     var question = generated.trim();
-    question = question.replaceAll(RegExp(r'^["“”\\s]+'), '').replaceAll(RegExp(r'["“”]+'), '').trim();
-    question = question.replaceFirst(RegExp(r'^(question|my question)\\s*:\\s*', caseSensitive: false), '');
+    question = question.replaceAll('"', '').replaceAll('“', '').replaceAll('”', '').trim();
+    if (question.toLowerCase().startsWith('question:')) question = question.substring(9).trim();
     final questionMark = question.indexOf('?');
     if (questionMark >= 0) question = question.substring(0, questionMark + 1).trim();
     if (question.isEmpty || !question.endsWith('?')) {
@@ -556,7 +556,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   Future<void> _createStartingProfile() async {
     final answers = await store.answers();
     final orientationPrompt = answers.map((a) => (a['question'] as String) + '\n' + (a['answer'] as String)).join('\n\n');
-    final prompt = 'Pre-orientation question (the user’s exact wording): ' + preOrientationQuestion + '\nUser’s answer: ' + (preOrientationAnswer ?? '') + '\n\nTwenty-question orientation:\n' + orientationPrompt;
+    final curiosityText = curiosityExchange.map((item) => 'MyAI curiosity question: ' + item['question']! + '\\nUser answer: ' + item['answer']!).join('\\n\\n');
+    final prompt = 'Pre-orientation question (the user’s exact wording): ' + preOrientationQuestion + '\\nUser’s answer: ' + (preOrientationAnswer ?? '') + '\\n\\nTwenty-question orientation:\\n' + orientationPrompt + '\\n\\nMyAI’s own curiosity questions and the user’s answers:\\n' + curiosityText;
     final result = await _generate([
       ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read all twenty answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
       ChatMessage(role: 'user', content: prompt),
