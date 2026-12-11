@@ -53,8 +53,8 @@ class CuriosityExchange {
 ///
 /// It deliberately stores raw Q&A rather than only a generated summary, so
 /// later versions can revisit the original evidence without rewriting it.
-class MasterPersonalitySource {
-  MasterPersonalitySource({
+class PersonalityGeneratorSource {
+  PersonalityGeneratorSource({
     required this.preliminaryReflection,
     required List<PersonalityAnswer> orientation,
     required List<CuriosityExchange> curiosity,
@@ -90,7 +90,7 @@ class MasterPersonalitySource {
           item.answer.trim().isNotEmpty);
 
   void _validate() {
-    if (version != '0.0.0') {
+    if (version != '0.0.1') {
       throw ArgumentError.value(version, 'version', 'Must be 0.0.1.');
     }
     if (!isComplete || totalQuestionCount != expectedTotalQuestionCount) {
@@ -129,7 +129,7 @@ class MasterPersonalitySource {
         'curiosity': curiosity.map((item) => item.toJson()).toList(),
       };
 
-  factory MasterPersonalitySource.fromJson(Map<String, Object?> json) {
+  factory PersonalityGeneratorSource.fromJson(Map<String, Object?> json) {
     if (json['schemaVersion'] != 1) {
       throw FormatException('Unsupported personality source schema.');
     }
@@ -146,11 +146,11 @@ class MasterPersonalitySource {
               Map<String, Object?>.from(item as Map),
             ))
         .toList();
-    return MasterPersonalitySource(
+    return PersonalityGeneratorSource(
       preliminaryReflection: PersonalityAnswer.fromJson(reflection),
       orientation: orientation,
       curiosity: curiosity,
-      version: json['personalityGeneratorVersion'] as String? ?? '0.0.0',
+      version: json['personalityGeneratorVersion'] as String? ?? '0.0.1',
       createdAt: json['createdAt'] == null
           ? null
           : DateTime.parse(json['createdAt'] as String),
