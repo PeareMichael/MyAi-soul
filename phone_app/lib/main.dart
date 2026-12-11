@@ -564,9 +564,16 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     });
     try {
       final recent = chatMessages.length > 8 ? chatMessages.sublist(chatMessages.length - 8) : chatMessages;
-      final memoryText = savedMemories.take(5).map((m) => (m['topic'] as String) + ': ' + (m['body'] as String)).join('\n');
+      final brainMemories = savedMemories.map((m) => BodyMemory(
+        id: m['id'] as int,
+        topic: m['topic'] as String,
+        content: m['body'] as String,
+        createdAt: DateTime.tryParse(m['created_at'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
+      )).toList();
+      final retrieved = brain.retrieve(query: text, memories: brainMemories, limit: 5);
+      final systemPrompt = brain.buildConversationSystemPrompt(developingProfile: profile, relevantMemories: retrieved);
       final messages = <ChatMessage>[
-        ChatMessage(role: 'system', content: 'You are MyAI Soul. Be curious, thoughtful, honest and concise. You are a developing AI system, not a human; do not claim consciousness or human feelings. Never invent memories. Use the tentative personality profile as context, not a rigid script. Profile: ' + profile + '\nUser-provided memories:\n' + memoryText),
+        ChatMessage(role: 'system', content: systemPrompt),
       ];
       for (final m in recent) {
         messages.add(ChatMessage(role: m['role'] as String, content: m['body'] as String));
@@ -615,13 +622,26 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   }
 
   Future<void> _saveMemory() async {
-    final body = memoryController.text.trim();
-    if (body.isEmpty) return;
-    await store.addMemory(topicController.text.trim().isEmpty ? 'general' : topicController.text.trim(), body);
-    memoryController.clear();
-    topicController.clear();
-    savedMemories = await store.memories();
-    if (mounted) setState(() {});
+    final raw = memoryController.text.trim();
+    if (raw.isEmpty || generating) return;
+    setState(() { generating = true; error = null; });
+    try {
+      final topic = topicController.text.trim().isEmpty ? 'general' : topicController.text.trim();
+      final interpreted = await _generate([
+        ChatMessage(role: 'system', content: 'Interpret new information as MyAI Personality before it is committed to Brain Memory. Preserve the factual content and uncertainty. Do not invent details.'),
+        ChatMessage(role: 'user', content: brain.buildMemoryInterpretationPrompt(developingProfile: profile, topic: topic, rawInformation: raw)),
+      ], maxTokens: 220);
+      await store.addMemory(topic, interpreted);
+      memoryController.clear();
+      topicController.clear();
+      savedMemories = await store.memories();
+      await _recordDiagnostic('memory', 'New information interpreted by Personality and committed to Brain Memory.');
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) setState(() => error = 'Could not interpret and save this memory: $e');
+    } finally {
+      if (mounted) setState(() => generating = false);
+    }
   }
 
   @override
