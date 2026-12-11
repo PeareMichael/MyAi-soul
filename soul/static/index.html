@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b10">
+<title>Soul 0.0</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#090b10;color:#e9edf4}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 48%,#151c2b 0%,#090b10 66%)}
+main{width:min(720px,100%);display:flex;flex-direction:column;align-items:center;gap:30px}
+.brand{font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#8995a9}
+#visual{width:100%;height:190px;display:block}
+#prompt{min-height:28px;text-align:center;max-width:560px;font-size:17px;line-height:1.55;color:#dbe2ee}
+#status{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#718096;min-height:14px}
+form{width:min(540px,100%);display:flex;gap:10px;align-items:center}
+input{flex:1;min-width:0;background:#111722;border:1px solid #273246;border-radius:999px;padding:15px 19px;color:#f5f7fb;font:inherit;outline:none}
+input:focus{border-color:#8499bd}
+button{border:0;border-radius:999px;background:#dce6f7;color:#101827;padding:14px 21px;font:600 14px system-ui;cursor:pointer}
+button:disabled,input:disabled{opacity:.45;cursor:wait}
+.note{font-size:11px;color:#667286;text-align:center;line-height:1.5}
+@media(max-width:520px){#visual{height:150px}main{gap:24px}form{gap:7px}button{padding:13px 16px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">MyAI · Soul 0.0</div>
+  <canvas id="visual" aria-label="A single line that moves with the spoken voice"></canvas>
+  <div id="prompt" aria-live="polite">A moment of quiet. Then we begin.</div>
+  <div id="status">Starting</div>
+  <form id="entry">
+    <input id="answer" autocomplete="off" placeholder="Speak or type…" aria-label="Your response">
+    <button id="send" type="submit">Send</button>
+  </form>
+  <div class="note" id="hint">Your conversations stay on this device.</div>
+</main>
+<script>
+const canvas=document.querySelector("#visual"),ctx=canvas.getContext("2d");
+const promptEl=document.querySelector("#prompt"),statusEl=document.querySelector("#status");
+const input=document.querySelector("#answer"),send=document.querySelector("#send"),hint=document.querySelector("#hint");
+let energy=0,target=0,phase=0,speaking=false,question=null,mode="orientation";
+function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=r.width*d;canvas.height=r.height*d;ctx.setTransform(d,0,0,d,0,0)}
+new ResizeObserver(resize).observe(canvas);resize();
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,c=h/2;
+ energy+=(target-energy)*.12;target*=.965;phase+=.045+energy*.025;
+ ctx.clearRect(0,0,w,h);ctx.beginPath();
+ for(let x=0;x<=w;x+=2){
+   const edge=Math.sin(Math.PI*x/w);
+   const wave=Math.sin(x*.022+phase)*.55+Math.sin(x*.047-phase*1.4)*.25+Math.sin(x*.009+phase*.6)*.2;
+   const y=c+wave*(2+energy*35)*edge;
+   if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+ }
+ ctx.lineWidth=1.7;ctx.strokeStyle=speaking?"#dce8ff":"#91a9cf";ctx.shadowBlur=speaking?18:7;ctx.shadowColor="#8baee8";ctx.stroke();ctx.shadowBlur=0;
+ requestAnimationFrame(draw);
+}
+draw();
+function speak(text){
+ if(!("speechSynthesis" in window)){statusEl.textContent="Reply ready";return}
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
+ const voices=speechSynthesis.getVoices();
+ const preferred=voices.find(v=>v.lang==="en-GB")||voices.find(v=>v.lang.startsWith("en-"));
+ if(preferred)u.voice=preferred;
+ u.rate=.94;u.pitch=1.06;
+ u.onstart=()=>{speaking=true;statusEl.textContent="Speaking"};
+ u.onboundary=()=>{target=.9};
+ u.onend=()=>{speaking=false;target=0;statusEl.textContent="Listening"};
+ u.onerror=()=>{speaking=false;target=0;statusEl.textContent="Reply ready"};
+ speechSynthesis.speak(u);
+}
+async function api(path,data){
+ const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+ const v=await r.json();if(!r.ok)throw new Error(v.error||"Something went wrong");return v;
+}
+function setBusy(b){input.disabled=b;send.disabled=b}
+async function start(){
+ try{
+  const r=await fetch("/api/state"),s=await r.json();
+  if(s.demo_mode)hint.textContent="Demo mode: add a local model to enable real conversations.";
+  if(s.orientation_complete){mode="chat";promptEl.textContent="I'm here. What would you like to explore?";statusEl.textContent="Ready"}
+  else{question=s.question;promptEl.textContent=question.prompt;statusEl.textContent="Orientation · question 1 of 10"}
+ }catch(e){promptEl.textContent="Soul could not start. Please restart the local app.";statusEl.textContent="Offline"}
+}
+document.querySelector("#entry").addEventListener("submit",async e=>{
+ e.preventDefault();const value=input.value.trim();if(!value)return;setBusy(true);input.value="";
+ try{
+  if(mode==="orientation"){
+   const r=await api("/api/orientation",{key:question.key,answer:value});
+   if(r.orientation_complete){mode="chat";promptEl.textContent="Thank you. We can begin getting to know one another.";speak(promptEl.textContent);statusEl.textContent="Ready"}
+   else{question=r.question;const completed=10-(r.question?1:0);promptEl.textContent=question.prompt;statusEl.textContent="Orientation · question "+(completed+1)+" of 10"}
+  }else{
+   promptEl.textContent="…";statusEl.textContent="Thinking";
+   const r=await api("/api/chat",{message:value});promptEl.textContent=r.reply;speak(r.reply);
+  }
+ }catch(err){promptEl.textContent=err.message;statusEl.textContent="Try again"}
+ finally{setBusy(false);input.focus()}
+});
+start();
+</script>
+</body>
+</html>
