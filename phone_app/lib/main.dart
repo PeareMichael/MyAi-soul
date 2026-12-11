@@ -497,20 +497,46 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       personalitySession.preliminaryAnswer = PersonalityAnswer(question: preOrientationQuestion, answer: reflection);
     }
 
-    // Older builds stored orientation answers without their paired curiosity
-    // exchanges. Preserve every original row, but do not mislabel those rows
-    // as a complete 41-answer source or fabricate missing follow-up answers.
+    // Older builds stored orientation answers without paired curiosity
+    // exchanges. Migrate the original answers in order and let the new session
+    // collect only the missing follow-ups. Never invent answers or discard
+    // legacy rows; the original database rows and backup remain untouched.
     if (legacyAnswers.isNotEmpty) {
       await store.setState('legacy_orientation_answers_preserved_0_0_1', jsonEncode(legacyAnswers));
-      if (legacyAnswers.length == 1 &&
-          personalitySession.preliminaryAnswer != null) {
-        final row = legacyAnswers.first;
-        personalitySession.orientationAnswers.add(PersonalityAnswer(
-          question: row['question'] as String? ?? orientationQuestions.first,
-          answer: row['answer'] as String,
-        ));
-      } else if (legacyAnswers.length > 1) {
-        await _recordDiagnostic('orientation_migration', 'Preserved ${legacyAnswers.length} legacy orientation answers without promoting them into the new 41-answer source because their curiosity pairs are missing.');
+      if (personalitySession.preliminaryAnswer != null) {
+        final migrated = legacyAnswers.take(20).map((row) {
+          final question = (row['question'] as String?)?.trim();
+          final answer = (row['answer'] as String?)?.trim();
+          if (answer == null || answer.isEmpty) {
+            throw FormatException('A legacy orientation answer is empty.');
+          }
+          final index = legacyAnswers.indexOf(row);
+          return PersonalityAnswer(
+            question: question == null || question.isEmpty
+                ? orientationQuestions[index]
+                : question,
+            answer: answer,
+          );
+        }).toList();
+        personalitySession = PersonalityGeneratorSession(
+          preliminaryAnswer: personalitySession.preliminaryAnswer,
+          orientationAnswers: migrated,
+        );
+        await _recordDiagnostic(
+          'orientation_migration',
+          'Migrated ${migrated.length} legacy orientation answers. MyAI will now ask the missing curiosity follow-ups in their original order.',
+        );
+        if (legacyAnswers.length > 20) {
+          await _recordDiagnostic(
+            'orientation_migration_warning',
+            'The legacy database contains more than 20 orientation rows; all original rows remain preserved in the backup.',
+          );
+        }
+      } else {
+        await _recordDiagnostic(
+          'orientation_migration_waiting',
+          'Legacy orientation answers were preserved. They cannot be placed into the active session until the preliminary reflection is available.',
+        );
       }
     }
     await _savePersonalitySession();
