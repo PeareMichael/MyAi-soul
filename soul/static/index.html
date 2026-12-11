@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101923">
+  <meta name="description" content="MyAI – The Foundation private beta">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/styles.css">
+  <title>MyAI – The Foundation</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="MyAI home"><span class="brand-mark">M</span><span><strong>MyAI</strong><small>THE FOUNDATION</small></span></a>
+      <span id="model-pill" class="status-pill">Checking mind…</span>
+    </header>
+    <main>
+      <section id="welcome" class="welcome">
+        <p class="eyebrow">A MIND THAT DEVELOPS</p>
+        <h1>Meet your<br><em>MyAI.</em></h1>
+        <p class="intro">A beginning, not a finished personality. MyAI learns from its orientation, conversations and the memories you choose to give it.</p>
+        <div class="welcome-meta"><span>PRIVATE BY DESIGN</span><span>·</span><span>YOUR OWN DATA</span></div>
+      </section>
+
+      <section id="orientation-panel" class="panel hidden">
+        <div class="section-kicker">FIRST STEPS <span id="orientation-count">01 / 10</span></div>
+        <div class="progress"><span id="progress-bar"></span></div>
+        <h2 id="question-title">Let's begin.</h2>
+        <p class="muted">There are no right answers. Say what you genuinely think. Your answers form a starting point that can develop over time.</p>
+        <form id="orientation-form">
+          <textarea id="orientation-answer" rows="5" maxlength="12000" placeholder="Take your time…" required></textarea>
+          <button class="primary" type="submit">Save answer <span>→</span></button>
+        </form>
+        <p id="orientation-error" class="error" role="alert"></p>
+      </section>
+
+      <section id="chat-panel" class="panel hidden">
+        <div class="section-kicker">YOUR CONVERSATION <span class="live-dot">● ONLINE</span></div>
+        <div id="chat-log" class="chat-log" aria-live="polite"></div>
+        <form id="chat-form" class="chat-form">
+          <textarea id="chat-input" rows="1" maxlength="12000" placeholder="Talk to MyAI…" required></textarea>
+          <button class="send" aria-label="Send message" type="submit">↑</button>
+        </form>
+        <p id="chat-error" class="error" role="alert"></p>
+      </section>
+
+      <section id="memories-panel" class="panel hidden">
+        <div class="section-kicker">WHAT MYAI KNOWS</div>
+        <h2>Memories</h2>
+        <p class="muted">These are things you have chosen to tell MyAI. They are stored separately from its developing personality.</p>
+        <form id="memory-form" class="memory-form">
+          <input id="memory-topic" maxlength="100" placeholder="Topic (e.g. interests)">
+          <textarea id="memory-text" rows="3" maxlength="12000" placeholder="Something you want MyAI to remember…" required></textarea>
+          <button class="primary" type="submit">Save memory <span>＋</span></button>
+        </form>
+        <div id="memory-list" class="memory-list"></div>
+      </section>
+
+      <section id="profile-panel" class="panel hidden">
+        <div class="section-kicker">DEVELOPING IDENTITY</div>
+        <h2>Starting foundation</h2>
+        <p class="muted">An interpretation of your orientation answers, not a fixed label or diagnosis.</p>
+        <div id="profile-content" class="profile-content"></div>
+      </section>
+
+      <section id="settings-panel" class="panel hidden">
+        <div class="section-kicker">BETA DETAILS</div>
+        <h2>System status</h2>
+        <div id="settings-details" class="settings-details"></div>
+        <p class="muted privacy-note">Your answers, memories and conversations are stored in your private Cloudflare D1 database. MyAI uses a private access code and HTTPS. Keep your access code secret.</p>
+      </section>
+    </main>
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button class="nav-item active" data-view="home"><span>⌂</span>Home</button>
+      <button class="nav-item" data-view="chat"><span>◌</span>Chat</button>
+      <button class="nav-item" data-view="memories"><span>▤</span>Memory</button>
+      <button class="nav-item" data-view="profile"><span>✳</span>Mind</button>
+      <button class="nav-item" data-view="settings"><span>⚙</span>Setup</button>
+    </nav>
+  </div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

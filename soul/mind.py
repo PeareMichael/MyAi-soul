@@ -2,16 +2,17 @@
 from datetime import datetime, timezone
 import json
 import re
-from .model import DemoModel, LanguageModel
+from .model import EngineUnavailable, LanguageModel
 from .orientation import QUESTIONS
 from .storage import JsonStore
 
 PROFILE_SYSTEM = """Return JSON only. Interpret the complete orientation as tentative behavioural tendencies, not a diagnosis or fixed label. Do not infer traits unsupported by the answers. Preserve uncertainty. The profile is a guide for response style, not permission to endorse harm. Return JSON with keys: summary (string), tendencies (array of strings), uncertainties (array of strings)."""
 
+
 class Soul:
     def __init__(self, data_dir, model: LanguageModel | None = None):
         self.store = JsonStore(data_dir)
-        self.model = model or DemoModel()
+        self.model = model
         self.answers = self.store.read("orientation", {})
         self.profile = self.store.read("personality", None)
         self.memories = self.store.read("memories", [])
@@ -20,6 +21,12 @@ class Soul:
     @property
     def orientation_complete(self):
         return all(q.key in self.answers for q in QUESTIONS)
+
+    def _require_engine(self):
+        if self.model is None:
+            raise EngineUnavailable(
+                "No language engine is configured. Set up Ollama with a model, or configure a local GGUF model."
+            )
 
     def next_question(self):
         return next((q for q in QUESTIONS if q.key not in self.answers), None)
@@ -33,12 +40,14 @@ class Soul:
             raise ValueError("An answer cannot be empty")
         if key in self.answers:
             raise ValueError("Orientation answers are locked once saved")
+        self._require_engine()
         self.answers[key] = {"question": question.prompt, "answer": answer, "recorded_at": self._now()}
         self.store.write("orientation", self.answers)
         if self.orientation_complete:
             self.create_personality()
 
     def create_personality(self):
+        self._require_engine()
         if not self.orientation_complete:
             raise ValueError("Complete all 10 orientation answers first")
         source = "\n".join(f"{v['question']}\nAnswer: {v['answer']}" for v in self.answers.values())
@@ -74,6 +83,7 @@ class Soul:
         return [item for _, item in scored[:limit]]
 
     def respond(self, message: str):
+        self._require_engine()
         message = message.strip()
         if not message:
             raise ValueError("Message cannot be empty")

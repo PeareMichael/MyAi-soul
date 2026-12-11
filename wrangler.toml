@@ -1,0 +1,16 @@
+name = "myai-foundation-free-beta"
+main = "worker/index.js"
+compatibility_date = "2026-12-11"
+
+[assets]
+directory = "./soul/static"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "myai-foundation"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"

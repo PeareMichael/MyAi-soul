@@ -1,50 +1,55 @@
-# MyAI – The Foundation | Soul 0.0
+# MyAI – The Foundation | Soul 0.03 Free Phone Beta
 
-**Soul 0.0 is the standalone mind core.** It deliberately has no Android interface, face, voice, or body. Those belong to later layers and must not be mixed into this repository's first milestone.
+0.03 moves the phone interface and Soul API to Cloudflare Workers. The Android phone opens the installed-style web app; the Worker calls a real hosted open-weight model and stores orientation, profile, memories and conversation in Cloudflare D1.
 
-This first implementation provides:
-- A language-model adapter (local GGUF through optional `llama-cpp-python`).
-- A 10-question open-ended orientation.
-- An orientation-derived personality foundation, stored separately from memories.
-- Persistent, source-preserving memories and conversation history.
-- A conversation pipeline that retrieves relevant memories and uses the personality profile.
-- A deterministic fallback so the project can be run and tested before a model is installed.
+## Strict free-only design
+- Uses Cloudflare Workers Free + Workers AI free daily allocation + D1 Free.
+- Uses Google Gemma 4 26B A4B (@cf/google/gemma-4-26b-a4b-it), which is not among the models listed as requiring a paid Workers plan.
+- Cloudflare currently includes 10,000 Workers AI Neurons per day at no charge. On the Workers Free plan, requests stop when the free allowance is exhausted. Do not upgrade to Workers Paid, add prepaid credits, or enable any paid fallback.
+- No OpenAI API, paid inference provider, paid hosting, or automatic paid fallback.
+- Free quotas and provider terms can change; the service may be unavailable after daily limits are reached.
 
-## Quick start
+Official pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
+Official model: https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/
+Workers Free plan: https://developers.cloudflare.com/workers/platform/pricing/
 
-Requires Python 3.10+.
+## One-time setup — can be done in a phone browser
 
-```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -e .
-python -m soul
-```
+1. Create a free Cloudflare account and stay on the Workers Free plan. Do not add prepaid AI credits or upgrade.
+2. In Cloudflare Dashboard, create a D1 database named myai-foundation. In its SQL console, run the contents of worker/schema.sql.
+3. Copy the D1 database ID. Open wrangler.toml in GitHub, replace REPLACE_WITH_D1_DATABASE_ID with that ID, and commit the change to this branch.
+4. In Cloudflare, create a Worker secret named MYAI_ACCESS_CODE with a strong private password. If the Worker does not exist yet, first deploy it using the GitHub workflow, then add the secret in the Worker's Settings → Variables and Secrets and redeploy.
+5. In GitHub, open the repository Settings → Secrets and variables → Actions. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The API token should have Workers Scripts Edit and D1 Edit permissions for this account.
+6. Open the Actions tab, select Deploy free MyAI phone beta, tap Run workflow, and run it from beta/0.3-free-phone-engine.
 
-To enable a local GGUF model:
+Cloudflare's dashboard and GitHub's website both work in a mobile browser. The workflow checks the Worker JavaScript syntax and deploys the app. Do not expose the app until MYAI_ACCESS_CODE is set.
+## Open MyAI on Android
+After deployment, open the Worker URL (shown by Cloudflare after deployment) in Chrome or Firefox on your phone. Enter your private access code. Use the browser menu's Add to Home screen option to install the PWA.
 
-```bash
-pip install -e ".[local]"
-python -m soul --model /absolute/path/to/model.gguf
-```
+The phone needs an internet connection. The language model runs on Cloudflare, not on the phone. This is a phone-accessible PWA, not a native APK.
 
-The model is loaded locally. No API key, paid API, or cloud inference is used. The GGUF model is not bundled in this repository.
+## What 0.03 implements
+- Real hosted Gemma 4 inference through Workers AI; no simulated responses.
+- Ten-question orientation and generated starting personality profile.
+- Persistent profile, memories and conversation in D1.
+- Relevant-memory retrieval and recent chat context.
+- Private access-code login with signed, expiring sessions.
+- Worker-hosted static phone interface and API.
+- No paid provider fallback. If the free quota or service is unavailable, MyAI returns an error rather than switching to a paid service.
 
-## Data and privacy
+## Important limits and privacy
+This is a single-user beta, not a multi-user product. Use a unique access code, keep it private, and do not share the Worker URL as a public invitation. Cloudflare processes requests and stores the data in your account's D1 database. Review Cloudflare's terms and privacy information before adding sensitive information.
 
-By default, Soul writes its JSON state to `~/.myai-soul/`. Override this with `--data-dir`. Keep this directory private; it contains personal orientation answers, memories, and conversations.
+The daily AI free allocation is shared at account level with other Workers AI usage and resets at 00:00 UTC. When exhausted, AI calls stop until reset. Keep the account on Workers Free; upgrading to Workers Paid can introduce charges.
 
-## Current milestone and honest limits
-
-This is a working **core prototype**, not a finished autonomous mind and not proof of consciousness. The fallback engine is for wiring and tests only; meaningful open-ended conversation requires a compatible local instruction model. Model performance depends on the machine and selected GGUF. Orientation profile generation is model-assisted and should be reviewed as an interpretation, never treated as an objective diagnosis.
-
-## Project structure
-
-- `soul/`: runnable core package.
-- `tests/`: automated tests.
-- `docs/ARCHITECTURE.md`: system boundaries and next milestones.
+## Tests and acceptance
+The existing Python 0.02 test suite does not exercise the deployed Worker, Cloudflare AI binding, D1 or Android browser. 0.03 must not be marked fully tested until the Worker is deployed on the free plan and the following are checked on a real phone:
+- Login rejects an incorrect access code.
+- Orientation accepts ten answers and creates the starting profile.
+- Chat returns a real Gemma response.
+- Memories and conversation persist after refresh.
+- Requests fail safely when the AI quota is exhausted.
+- No billing method, paid plan, paid credits or paid fallback is enabled.
 
 ## Version preservation
-
-Every significant milestone gets a new version/tag and an archived release. Do not overwrite previous releases. Soul 0.0 is the first standalone core milestone.
+Soul 0.0, 0.01 and 0.02 remain preserved. This is a separate 0.03 development branch and will receive its own checkpoint only after tests pass. Earlier versions must never be overwritten.
