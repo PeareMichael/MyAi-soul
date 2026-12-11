@@ -447,21 +447,68 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     }
   }
 
+  Future<void> _restorePersonalitySession(List<Map<String, Object?>> legacyAnswers) async {
+    final saved = await store.getState('personality_session_0_0_0');
+    if (saved != null) {
+      personalitySession = MasterPersonalitySession.fromJson(Map<String, Object?>.from(jsonDecode(saved) as Map));
+      return;
+    }
+    personalitySession = MasterPersonalitySession();
+    final reflection = await store.getState('pre_orientation_reflection');
+    if (reflection != null && reflection.trim().isNotEmpty) {
+      personalitySession.preliminaryAnswer = PersonalityAnswer(question: preOrientationQuestion, answer: reflection);
+    }
+    for (final row in legacyAnswers) {
+      if (personalitySession.preliminaryAnswer == null || personalitySession.orientationAnswers.length >= 20) break;
+      personalitySession.submitOrientationAnswer(row['answer'] as String);
+    }
+    await _savePersonalitySession();
+  }
+
+  Future<void> _savePersonalitySession() async {
+    await store.setState('personality_session_0_0_0', jsonEncode(personalitySession.toJson()));
+  }
+
+  Future<void> _prepareCuriosityQuestion() async {
+    if (personalitySession.stage != PersonalitySessionStage.curiosity || personalitySession.pendingCuriosityQuestion != null) return;
+    final prompt = personalitySession.buildCuriosityQuestionPrompt();
+    final question = await _generate([
+      ChatMessage(role: 'system', content: 'You are MyAI during its curious orientation. Return exactly one specific, open-ended follow-up question and nothing else.'),
+      ChatMessage(role: 'user', content: prompt),
+    ], maxTokens: 90);
+    personalitySession.setPendingCuriosityQuestion(question.trim().replaceAll(RegExp(r'^[\s"•-]+|[\s"•-]+$'), ''));
+    await _savePersonalitySession();
+  }
+
   Future<void> _submitAnswer() async {
     final text = answerController.text.trim();
-    if (text.isEmpty || answered >= orientationQuestions.length || generating) return;
+    if (text.isEmpty || generating) return;
     setState(() { generating = true; error = null; });
     try {
-      await store.addAnswer(answered, orientationQuestions[answered], text);
-      answerController.clear();
-      answered++;
-      await _recordDiagnostic('orientation', 'Orientation answer ${answered}/${orientationQuestions.length} saved.');
-      if (answered == orientationQuestions.length) {
-        await _createStartingProfile();
-        if (mounted) setState(() => page = 1);
+      if (personalitySession.stage == PersonalitySessionStage.orientation) {
+        final question = orientationQuestions[personalitySession.orientationAnswers.length];
+        personalitySession.submitOrientationAnswer(text);
+        await store.addAnswer(personalitySession.orientationAnswers.length - 1, question, text);
+        answered = personalitySession.orientationAnswers.length;
+        await _savePersonalitySession();
+        await _prepareCuriosityQuestion();
+        await _recordDiagnostic('orientation', 'Orientation answer $answered/20 saved; curiosity follow-up prepared.');
+      } else if (personalitySession.stage == PersonalitySessionStage.curiosity) {
+        personalitySession.submitCuriosityAnswer(text);
+        await _savePersonalitySession();
+        await _recordDiagnostic('curiosity', 'Curiosity follow-up \${personalitySession.curiosityExchanges.length}/20 saved.');
+        if (personalitySession.stage == PersonalitySessionStage.personality) {
+          await _createStartingProfile();
+          if (mounted) setState(() => page = 1);
+        } else {
+          await _prepareCuriosityQuestion();
+        }
+      } else {
+        throw StateError('The personality orientation is not waiting for an answer.');
       }
+      answerController.clear();
     } catch (e) {
-      await _recordDiagnostic('orientation_error', 'Could not save orientation answer (${e.runtimeType}).');
+      await _recordDiagnostic('orientation_error', 'Could not save orientation step (\${e.runtimeType}).');
       if (mounted) setState(() => error = 'Could not save this answer: $e');
     } finally {
       if (mounted) setState(() => generating = false);
@@ -469,15 +516,18 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   }
 
   Future<void> _createStartingProfile() async {
-    final answers = await store.answers();
-    final orientationPrompt = answers.map((a) => (a['question'] as String) + '\n' + (a['answer'] as String)).join('\n\n');
-    final prompt = 'Pre-orientation question (the user’s exact wording): ' + preOrientationQuestion + '\nUser’s answer: ' + (preOrientationAnswer ?? '') + '\n\nTwenty-question orientation:\n' + orientationPrompt;
+    final source = personalitySession.buildSource(createdAt: DateTime.now());
+    await store.setState('personality_source_data_0_0_0', jsonEncode(source.toJson()));
+    await store.setState('master_personality_version', '0.0.0');
+    final prompt = const MasterPersonalityBuilder().buildInitialCorePrompt(source);
     final result = await _generate([
-      ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read all twenty answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
+      ChatMessage(role: 'system', content: 'Create the tentative, revisable starting personality core from the complete immutable master source. Respect every instruction in the source-building prompt.'),
       ChatMessage(role: 'user', content: prompt),
-    ], maxTokens: 260);
+    ], maxTokens: 420);
     profile = result;
+    await store.setState('personality_core_0_0_0', profile);
     await store.setState('personality', profile);
+    await _recordDiagnostic('personality', 'Master Personality 0.0.0 core created from all 41 source Q&A pairs.');
   }
 
   Future<String> _generateChatReply(List<ChatMessage> messages) async {
