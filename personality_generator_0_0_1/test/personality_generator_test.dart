@@ -30,6 +30,41 @@ void main() {
     expect(restored.stage, PersonalitySessionStage.orientation);
   });
 
+
+  test('legacy orientation answers resume by collecting missing curiosity pairs in order', () {
+    final legacyAnswers = List<PersonalityAnswer>.generate(
+      20,
+      (index) => PersonalityAnswer(
+        question: PersonalityGeneratorSession.orientationQuestions[index],
+        answer: 'Legacy answer $index',
+      ),
+    );
+    final session = PersonalityGeneratorSession(
+      preliminaryAnswer: const PersonalityAnswer(
+        question: 'Reflection',
+        answer: 'Original reflection',
+      ),
+      orientationAnswers: legacyAnswers,
+    );
+
+    expect(session.stage, PersonalitySessionStage.curiosity);
+    expect(session.curiosityExchanges, isEmpty);
+    expect(session.buildCuriosityQuestionPrompt(), contains('Legacy answer 0'));
+
+    for (var i = 0; i < 20; i++) {
+      session.setPendingCuriosityQuestion('Why does answer $i matter?');
+      session.submitCuriosityAnswer('Follow-up answer $i');
+      if (i < 19) {
+        expect(session.buildCuriosityQuestionPrompt(), contains('Legacy answer ${i + 1}'));
+      }
+    }
+
+    expect(session.stage, PersonalitySessionStage.personality);
+    expect(session.buildSource().totalQuestionCount, 41);
+    expect(session.curiosityExchanges.first.orientationIndex, 0);
+    expect(session.curiosityExchanges.last.orientationIndex, 19);
+  });
+
   test('source JSON round trips as version 0.0.1', () {
     final session = PersonalityGeneratorSession();
     session.submitPreliminaryAnswer('Reflection');
