@@ -13,26 +13,16 @@ Official pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
 Official model: https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/
 Workers Free plan: https://developers.cloudflare.com/workers/platform/pricing/
 
-## One-time setup
-A Cloudflare account is required. Keep it on the Workers Free plan. No paid plan or prepaid AI credits are needed for the selected model's free allocation.
+## One-time setup — can be done in a phone browser
 
-1. Sign in to Cloudflare and open Workers & Pages.
-2. Create a D1 database named myai-foundation.
-3. Copy its database ID into wrangler.toml, replacing REPLACE_WITH_D1_DATABASE_ID.
-4. From a terminal with Wrangler installed and this repository checked out, run:
+1. Create a free Cloudflare account and stay on the Workers Free plan. Do not add prepaid AI credits or upgrade.
+2. In Cloudflare Dashboard, create a D1 database named myai-foundation. In its SQL console, run the contents of worker/schema.sql.
+3. Copy the D1 database ID. Open wrangler.toml in GitHub, replace REPLACE_WITH_D1_DATABASE_ID with that ID, and commit the change to this branch.
+4. In Cloudflare, create a Worker secret named MYAI_ACCESS_CODE with a strong private password. If the Worker does not exist yet, first deploy it using the GitHub workflow, then add the secret in the Worker's Settings → Variables and Secrets and redeploy.
+5. In GitHub, open the repository Settings → Secrets and variables → Actions. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The API token should have Workers Scripts Edit and D1 Edit permissions for this account.
+6. Open the Actions tab, select Deploy free MyAI phone beta, tap Run workflow, and run it from beta/0.3-free-phone-engine.
 
-```bash
-npm install --save-dev wrangler
-npx wrangler login
-npx wrangler d1 execute myai-foundation --remote --file=worker/schema.sql
-npx wrangler secret put MYAI_ACCESS_CODE
-npx wrangler deploy
-```
-
-Choose a strong private access code when prompted. The secret is stored as a Worker secret and is never included in the app files. The app asks for it on first use and keeps a seven-day signed session on that browser.
-
-If using Cloudflare's GitHub-connected Workers Builds instead of a terminal, configure the Worker with this repository, set the build/deploy command to npx wrangler deploy, and add the D1 database and secret in the Worker settings before exposing the URL. Do not publish the app before setting the access-code secret.
-
+Cloudflare's dashboard and GitHub's website both work in a mobile browser. The workflow checks the Worker JavaScript syntax and deploys the app. Do not expose the app until MYAI_ACCESS_CODE is set.
 ## Open MyAI on Android
 After deployment, open the Worker URL (shown by Cloudflare after deployment) in Chrome or Firefox on your phone. Enter your private access code. Use the browser menu's Add to Home screen option to install the PWA.
 
