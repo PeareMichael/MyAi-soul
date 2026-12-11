@@ -165,6 +165,23 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       answered = a.length;
       userTurnCount = chatMessages.where((m) => m['role'] == 'user').length;
       await tts.setLanguage('en-GB');
+      // Pick one available English voice at random for this beta.
+      try {
+        final voices = await tts.getVoices;
+        if (voices is List) {
+          final englishVoices = voices.where((voice) {
+            if (voice is! Map) return false;
+            final locale = (voice['locale'] ?? voice['language'] ?? '').toString().toLowerCase();
+            return locale.startsWith('en');
+          }).whereType<Map>().toList();
+          if (englishVoices.isNotEmpty) {
+            final selected = englishVoices[math.Random().nextInt(englishVoices.length)];
+            await tts.setVoice(Map<String, String>.from(selected.map((key, value) => MapEntry(key.toString(), value.toString()))));
+          }
+        }
+      } catch (_) {
+        // Keep Android's default English voice if voice enumeration is unavailable.
+      }
       await tts.awaitSpeakCompletion(true);
       if (savedProfile != null) profile = savedProfile;
       if (modelPath != null) {
