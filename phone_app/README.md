@@ -1,67 +1,44 @@
-# MyAI – The Foundation 0.3.1 local Android beta
+# MyAI – The Foundation · Android beta 0.3.5
 
-This branch replaces hosted inference with a real llama.cpp model running on the Android phone.
+This is the full local-first Android app, not a reduced demo.
 
-## Target phone
+## Included features
 
-The initial target is the Sony Xperia L3 (Android 8.1, 3 GB RAM, MediaTek MT6762). The app uses the Android API 26-compatible `llama_flutter_android` plugin and CPU inference. The phone's available memory varies, so successful loading and acceptable speed must be confirmed on the physical handset.
+- Exactly five open-ended orientation questions covering kindness, trust, curiosity, evidence and growth.
+- A tentative starting personality profile formed from the five saved answers.
+- Ongoing personality-profile reflection every five user turns, using orientation answers, recent conversation, saved memories and the previous profile.
+- Persistent conversation history in private SQLite storage.
+- User-controlled memories, including viewing and deleting saved entries.
+- Simple voice-first conversation screen with a resonant animated line.
+- British-English speech recognition and spoken replies using Android speech services.
+- One randomly selected UK-English text-to-speech voice saved on first launch and reused on later launches. If voice selection is unavailable, Android's en-GB default is retained.
+- Local SmolLM2 360M Instruct Q4_K_M GGUF inference through llama.cpp.
+- No hosted AI fallback, API key, subscription or daily provider quota.
+- Local technical diagnostics and a shareable report that excludes chat text, orientation answers and memory contents.
 
-## Free local model
+## Target device
 
-- SmolLM2 360M Instruct, Q4_K_M GGUF (approximately 271 MB).
-- Downloaded once from Hugging Face when the user taps Download.
-- No hosted inference, API key, subscription, account, daily quota or paid fallback.
-- Chat works offline after the model is downloaded.
-- Model is intentionally small; response quality is limited compared with a large cloud model.
+Initial target: Sony Xperia L3 (I3312), Android 8.1 / API 26, 3 GB RAM. The app uses CPU inference with two threads and a 1,024-token context as a conservative starting point.
 
-The app uses a 1,024-token context and two CPU threads as a conservative starting configuration. If the device cannot load the model, the app reports the error and does not silently switch to a remote service.
+## First launch
 
-## Personal data
+1. Install the APK.
+2. Connect to Wi-Fi and download the approximately 271 MB model from Hugging Face inside the app.
+3. Complete the five orientation questions.
+4. Start chatting. Text inference runs locally after the model is downloaded.
 
-Orientation answers, memories, personality profile and chat history are stored in the app's private SQLite database. They are not uploaded by this app.
+The model is not bundled in the APK. Its download is separate from installing the app. The compact model may respond slowly or less accurately than larger models, and successful loading must be confirmed on the actual handset.
 
-## Personality development
+Speech recognition availability and offline capability depend on Android's installed speech services and language packs. Microphone access begins only when the user taps Speak.
 
-The twenty open-ended orientation answers create a tentative starting profile. Existing answers from earlier betas are retained and orientation continues from the next unanswered question. The profile is refreshed every five user messages using orientation answers, recent conversations, saved memories and the previous profile. It remains revisable rather than fixed.
+## Privacy
 
-## Build
+Orientation answers, chat history, memories, the developing profile, selected TTS voice and diagnostics are stored in the app's private local database. This app does not automatically upload conversation or memory data and does not silently switch to a cloud model.
 
-The GitHub Actions workflow resolves Flutter dependencies, runs static analysis and tests, generates the Android project wrapper, and builds a debug APK. The APK is published as a short-lived Actions artifact for testing. This is not accepted as a release until it is installed and tested on the actual Xperia L3.
+## Build and test
 
-## Important test limitation
+GitHub Actions runs Flutter dependency resolution, static analysis, Flutter tests and a debug APK build. The APK is an installable test build, not a Play Store release. CI success cannot prove performance on the physical Xperia L3; real-device checks remain necessary for model loading, speech services, offline operation, persistence and memory pressure.
 
-GitHub-hosted CI cannot prove that the model loads or performs well on the Xperia L3. Real-device checks are required for first model download, model loading, ten-question orientation, offline chat, persistence after force-close/reopen, memory updates, thermal behaviour and memory pressure.
+## Version preservation
 
-
-## 0.3.1 text-chat and orientation continuity fix
-
-This build is generated from the final 0.3.1 beta commit.
-
-- Ordinary greetings are answered directly so a basic "hello" cannot be blocked by a small-model refusal.
-- If the local model produces a generic refusal for an ordinary chat turn, MyAI retries once with the same conversation and a clearer benign-chat instruction.
-- The existing SQLite database name and Android application identity are unchanged. Existing orientation answers, personality profile, memories and chat history remain on the device and are reused after updating.
-- If all ten orientation answers exist but the saved profile is missing, the app rebuilds the profile from those saved answers; it does not ask the orientation questions again.
-
-
-## 0.3.2 diagnostics beta
-
-- Adds a Diagnostics tab with model state, orientation progress, stored message count and recent technical events.
-- Records app startup, model download/load, orientation save, and chat success/failure events locally.
-- Copy diagnostic report creates a user-controlled text report for sharing with ChatGPT. It contains technical event details and counts, but excludes chat contents, orientation answers and memory contents.
-- Nothing is sent automatically; diagnostics remain on the phone unless you choose to copy and share the report.
-- The SQLite database is upgraded in place, preserving existing app data. If you choose to repeat orientation, use the app's existing saved progress; the beta does not automatically erase it.
-
-
-## 0.3.3 simple voice interface
-
-- Main screen focuses on the conversation, with a message field, Send button and Speak button. Other features are grouped under the settings icon.
-- Speak starts Android speech recognition in British English. MyAI processes the recognized words locally and reads its response aloud using Android text-to-speech.
-- Speech recognition and spoken output use the phone's installed Android speech services; availability and offline recognition depend on the device and installed language services.
-- Microphone permission is requested by Android when Speak is first used. Speech input is not activated until the user taps Speak.
-- Voice start/stop, recognition failures and speech output failures are logged locally as diagnostics. Speech transcripts and conversation text are not included in the diagnostic report.
-- Settings contains Memories, Developing mind and Diagnostics.
-
-
-## Orientation continuity
-
-The orientation contains twenty questions. When updating from an earlier beta with ten saved answers, the app retains those answers and continues at question eleven rather than repeating them. The profile is rebuilt after all twenty answers have been completed.
+Earlier beta branches remain separate checkpoints. This branch is 0.3.5 and is based on the preserved 0.3.4 five-question version.
