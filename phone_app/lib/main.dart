@@ -421,6 +421,13 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       preOrientationAnswer = text;
       answerController.clear();
       await _recordDiagnostic('pre_orientation', 'Pre-orientation reflection saved.');
+      if (answered >= orientationQuestions.length && modelLoaded) {
+        try {
+          await _refreshPersonality();
+        } catch (e) {
+          await _recordDiagnostic('profile_refresh_error', 'Could not refresh the existing profile after pre-orientation (${e.runtimeType}).');
+        }
+      }
     } catch (e) {
       await _recordDiagnostic('pre_orientation_error', 'Could not save pre-orientation reflection (${e.runtimeType}).');
       if (mounted) setState(() => error = 'Could not save your answer: $e');
@@ -579,7 +586,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
 
   Widget _body() {
     if (!modelLoaded || loadingModel || downloading) return _setupPage();
-    if (answered == 0 && preOrientationAnswer == null) return _preOrientationPage();
+    if (preOrientationAnswer == null) return _preOrientationPage();
     if (answered < orientationQuestions.length) return _orientationPage();
     if (settingsOpen) return _settingsPage();
     return _chatPage();
