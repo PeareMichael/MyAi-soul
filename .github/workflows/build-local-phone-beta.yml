@@ -70,7 +70,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v0.3.9 build/app/outputs/flutter-apk/app-debug.apk \
-            --title "MyAI – The Foundation 0.3.9" \
-            --notes "Android debug APK for direct installation. Built and tested by GitHub Actions." \
+          CURRENT_BRANCH_SHA="$(git ls-remote origin "$GITHUB_REF" | cut -f1)"
+          if [ "$CURRENT_BRANCH_SHA" != "$GITHUB_SHA" ]; then
+            echo "Skipping release: a newer commit is already on this branch."
+            exit 0
+          fi
+          gh release create v0.3.9-personality-0.0.1 build/app/outputs/flutter-apk/app-debug.apk \
+            --title "MyAI – The Foundation 0.3.9 (Personality 0.0.1)" \
+            --notes "Corrected 0.3.9 Android build using Brain 0.0.1 and Personality Generator 0.0.1. Built and tested by GitHub Actions." \
             --target "$GITHUB_SHA"
