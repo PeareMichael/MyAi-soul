@@ -1,7 +1,7 @@
 name: myai_foundation
-description: MyAI Soul, private on-device Android beta.
+description: MyAI – The Foundation 0.3.8 BODY module.
 publish_to: none
-version: 0.3.7+10
+version: 0.3.8+1
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:
