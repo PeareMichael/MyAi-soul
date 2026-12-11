@@ -11,16 +11,15 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .mind import Soul
-from .model import LocalGGUFModel
+from .model import EngineUnavailable, configured_model
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 DATA_DIR = Path(os.environ.get("MYAI_DATA_DIR", str(Path.home() / ".myai-soul"))).expanduser()
-MODEL_PATH = os.environ.get("MYAI_MODEL_PATH")
-_model = LocalGGUFModel(MODEL_PATH) if MODEL_PATH else None
+_model = configured_model()
 mind = Soul(DATA_DIR, _model)
 
-app = FastAPI(title="MyAI – The Foundation", version="0.01", description="Private, self-hosted beta interface for MyAI Soul.")
+app = FastAPI(title="MyAI – The Foundation", version="0.02", description="Private, self-hosted beta interface for MyAI Soul.")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -38,6 +37,14 @@ class MemoryInput(BaseModel):
     topic: str = Field(default="general", max_length=100)
 
 
+def require_engine():
+    if mind.model is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Language engine not configured. Set MYAI_PROVIDER=ollama and install/start Ollama with a model, or configure MYAI_PROVIDER=gguf and MYAI_MODEL_PATH.",
+        )
+
+
 @app.get("/")
 def home():
     return FileResponse(STATIC_DIR / "index.html")
@@ -50,11 +57,15 @@ def manifest():
 
 @app.get("/api/status")
 def status() -> dict[str, Any]:
+    provider = os.environ.get("MYAI_PROVIDER", "ollama").lower()
+    model_name = getattr(_model, "model", None) or (Path(os.environ.get("MYAI_MODEL_PATH", "")).name if _model else None)
     return {
         "app": "MyAI – The Foundation",
-        "version": "0.01",
-        "model": "local GGUF" if _model else "demo",
+        "version": "0.02",
+        "model": model_name or "not configured",
+        "provider": provider if _model else "none",
         "intelligent_chat_ready": _model is not None,
+        "engine_configured": _model is not None,
         "orientation_complete": mind.orientation_complete,
         "orientation_answered": len(mind.answers),
         "orientation_total": 10,
@@ -75,8 +86,11 @@ def orientation() -> dict[str, Any]:
 
 @app.post("/api/orientation")
 def answer_orientation(payload: AnswerInput):
+    require_engine()
     try:
         mind.answer_orientation(payload.key, payload.answer)
+    except EngineUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     question = mind.next_question()
@@ -88,12 +102,24 @@ def answer_orientation(payload: AnswerInput):
     }
 
 
+@app.post("/api/profile")
+def create_profile():
+    require_engine()
+    try:
+        return {"profile": mind.create_personality()}
+    except (EngineUnavailable, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
 @app.post("/api/chat")
 def chat(payload: ChatInput):
+    require_engine()
     if not mind.orientation_complete:
         raise HTTPException(status_code=409, detail="Complete the 10-question orientation before chatting.")
     try:
         return {"reply": mind.respond(payload.message)}
+    except EngineUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
