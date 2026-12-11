@@ -527,7 +527,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       ChatMessage(role: 'system', content: 'You are MyAI during its curious orientation. Return exactly one specific, open-ended follow-up question and nothing else.'),
       ChatMessage(role: 'user', content: prompt),
     ], maxTokens: 90);
-    personalitySession.setPendingCuriosityQuestion(question.trim().replaceAll(RegExp(r'^[\s"•-]+|[\s"•-]+$'), ''));
+    personalitySession.setPendingCuriosityQuestion(normalizeCuriosityQuestion(question));
     await _savePersonalitySession();
   }
 
