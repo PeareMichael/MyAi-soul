@@ -599,17 +599,23 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final answers = await store.answers();
     final memories = await store.memories();
     final recent = await store.messages(limit: 10);
+    final experiencePrompt = brain.buildExperienceInterpretationPrompt(
+      developingProfile: profile,
+      recentConversation: recent.reversed.map((m) => BodyChatMessage(
+        role: m['role'] as String,
+        content: m['body'] as String,
+      )).toList(),
+    );
     final evidence = <String>[
-      'Pre-orientation reflection: ' + preOrientationQuestion + '\nUser answer: ' + (preOrientationAnswer ?? ''),
-      'Orientation: ' + answers.map((a) => (a['question'] as String) + ': ' + (a['answer'] as String)).join('\n'),
-      'User-provided memories: ' + memories.take(8).map((m) => (m['topic'] as String) + ': ' + (m['body'] as String)).join('\n'),
-      'Recent conversation: ' + recent.reversed.map((m) => (m['role'] as String) + ': ' + (m['body'] as String)).join('\n'),
-      'Previous tentative profile: ' + profile,
+      experiencePrompt,
+      'Original preliminary reflection: ' + preOrientationQuestion + '\n' + (preOrientationAnswer ?? ''),
+      'Original orientation answers: ' + answers.map((a) => (a['question'] as String) + ': ' + (a['answer'] as String)).join('\n'),
+      'Personality-interpreted Brain memories: ' + memories.take(8).map((m) => (m['topic'] as String) + ': ' + (m['body'] as String)).join('\n'),
     ].join('\n\n');
     final updated = await _generate([
-      ChatMessage(role: 'system', content: 'Update the tentative personality foundation using new evidence. Keep it flexible and revisable. Identify patterns, uncertainty and possible changes. Do not claim human feelings or consciousness. Write a compact profile.'),
+      ChatMessage(role: 'system', content: 'You are the Personality interpretation stage. Update the evolving personality using Brain-retrieved experience. Keep the original Master Personality source immutable. Distinguish evidence from hypotheses, retain uncertainty and contradictions, and do not claim human feelings or consciousness. Write a compact, revisable profile.'),
       ChatMessage(role: 'user', content: evidence),
-    ], maxTokens: 220);
+    ], maxTokens: 260);
     profile = updated;
     await store.setState('personality', profile);
     if (mounted) setState(() {});
