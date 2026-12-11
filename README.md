@@ -1,6 +1,6 @@
 # MyAI – The Foundation
 
-**Canonical starting point: Android Foundation 0.3.6.** The approved 0.3.6 application is the project's new core baseline. Future work must extend it without changing its approved appearance unless the user explicitly authorizes a design change.
+**Protected visual and functional baseline: Android Foundation 0.3.6.** Version 0.3.7 is the next development milestone, built on a separate branch from 0.3.6. The approved appearance must remain unchanged unless the user explicitly authorizes a design change.
 
 ## Android app
 
@@ -8,6 +8,8 @@ The native Flutter Android application is in `phone_app/`.
 
 - Local language model: SmolLM2 360M Instruct, Q4_K_M GGUF.
 - The model is downloaded once to private app storage and runs locally through llama.cpp.
+- Before the twenty-question orientation, MyAI asks the user's exact pre-orientation reflection question and saves the answer locally.
+- The pre-orientation answer is included when forming and later refreshing the tentative starting personality profile, alongside all twenty orientation answers.
 - Twenty-question orientation creates a tentative starting personality profile.
 - Personality development continues during later conversations and is periodically refreshed using orientation answers, saved memories, and recent chat.
 - SQLite stores orientation answers, conversation, memories, profile state, and diagnostics locally.
@@ -23,13 +25,14 @@ The GitHub Actions workflow is `.github/workflows/build-local-phone-beta.yml`. I
 
 When a build is verified and published, the intended delivery is a direct APK asset in a GitHub Release so it can be opened in Firefox and installed on Android. The Actions artifact is retained as a secondary build record.
 
-**Release status:** 0.3.6 source corrections are committed, but a successful post-fix Android build and direct APK publication still need verification. Do not treat the APK as ready until the workflow and release asset have been checked.
+**Release status:** 0.3.6 remains the protected baseline. Version 0.3.7 is under development and must pass GitHub Actions analysis, tests and Android APK build before acceptance or direct APK publication.
 
 ## Version history and preservation
 
 Earlier work remains preserved in separate branches, including the 0.3 engine experiments, Android build, diagnostics, voice interface, Soul line, and 0.3.5 Foundation fallback. See `MILESTONES/0.3.6-FOUNDATION-CORE.md` for the consolidated lineage and requirements.
 
-- New starting point: `milestone/0.3.6-foundation-core`
+- Protected baseline: `milestone/0.3.6-foundation-core`
+- 0.3.7 development: `development/0.3.7-pre-orientation-reflection`
 - Previous 0.3.5 fallback: `beta/0.3.5-full-foundation`
 - 0.3.6 development history: `beta/0.3.6-twenty-question-direct-apk`
 
