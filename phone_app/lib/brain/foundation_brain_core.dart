@@ -8,6 +8,8 @@ import '../shared/module_data.dart';
 class FoundationBrainCore {
   const FoundationBrainCore();
 
+  static const String version = '0.0.1';
+
   Set<String> _terms(String text) => RegExp(r"[a-z0-9']+")
       .allMatches(text.toLowerCase())
       .map((m) => m.group(0)!)
