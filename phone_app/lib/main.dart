@@ -607,6 +607,10 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final recent = await store.messages(limit: 10);
     final immutableSource = await store.getState('personality_source_data_0_0_1') ??
         await store.getState('personality_source_data_0_0_0');
+    // Stage 1: Brain prepares the raw recent experience for Personality.
+    // Stage 2: the local model performs the interpretation explicitly.
+    // Stage 3: Personality evolves from that interpreted record and relevant
+    // processed Memory. Keep the immutable 41-answer source untouched.
     final experiencePrompt = brain.buildExperienceInterpretationPrompt(
       developingProfile: profile,
       recentConversation: recent.reversed.map((m) => BodyChatMessage(
@@ -614,6 +618,13 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         content: m['body'] as String,
       )).toList(),
     );
+    final interpretedExperience = await _generate([
+      ChatMessage(
+        role: 'system',
+        content: 'You are the Brain experience-preparation stage for MyAI – The Foundation. Examine the recent conversation as evidence only. Identify concrete information, recurring themes, possible interests, questions, preferences and learning signals. Separate direct observations from hypotheses. Do not create or save memories, infer stable traits from one event, or claim human feelings. Return a concise, structured experience record for Personality to interpret.',
+      ),
+      ChatMessage(role: 'user', content: experiencePrompt),
+    ], maxTokens: 240);
     final brainMemories = memories.map((m) => BodyMemory(
       id: m['id'] as int,
       topic: m['topic'] as String,
@@ -631,7 +642,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     ).map((memory) => '${memory.topic}: ${memory.content}').join('\n');
     final evolutionPrompt = const PersonalityGeneratorBuilder().buildEvolutionPrompt(
       currentProfile: profile,
-      experienceInterpretation: experiencePrompt,
+      experienceInterpretation: interpretedExperience,
       relevantMemories: relevantMemories,
       immutableSourceJson: immutableSource ?? 'Not yet completed.',
     );
