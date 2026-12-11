@@ -1,0 +1,29 @@
+name: Soul 0.0.1 phone package
+on:
+  push:
+    branches: [soul/0.0.1-resonant-line]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install package and tests
+        run: python -m pip install -e . pytest
+      - name: Run tests
+        run: pytest -q
+      - name: Build source package
+        run: |
+          mkdir -p dist
+          zip -r dist/MyAI-Soul-0.0.1-Phone-Package.zip soul tests pyproject.toml README.md -x '*/__pycache__/*' '*.pyc'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyAI-Soul-0.0.1-Phone-Package
+          path: dist/MyAI-Soul-0.0.1-Phone-Package.zip
+          if-no-files-found: error
+          retention-days: 30
