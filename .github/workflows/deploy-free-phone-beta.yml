@@ -1,6 +1,8 @@
 name: Deploy free MyAI phone beta
 
 on:
+  push:
+    branches: [beta/0.3-free-phone-engine]
   workflow_dispatch:
 
 jobs:
