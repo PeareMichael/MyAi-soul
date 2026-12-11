@@ -50,3 +50,13 @@ This build is generated from the final 0.3.1 beta commit.
 - Copy diagnostic report creates a user-controlled text report for sharing with ChatGPT. It contains technical event details and counts, but excludes chat contents, orientation answers and memory contents.
 - Nothing is sent automatically; diagnostics remain on the phone unless you choose to copy and share the report.
 - The SQLite database is upgraded in place, preserving existing app data. If you choose to repeat orientation, use the app's existing saved progress; the beta does not automatically erase it.
+
+
+## 0.3.3 simple voice interface
+
+- Main screen focuses on the conversation, with a message field, Send button and Speak button. Other features are grouped under the settings icon.
+- Speak starts Android speech recognition in British English. MyAI processes the recognized words locally and reads its response aloud using Android text-to-speech.
+- Speech recognition and spoken output use the phone's installed Android speech services; availability and offline recognition depend on the device and installed language services.
+- Microphone permission is requested by Android when Speak is first used. Speech input is not activated until the user taps Speak.
+- Voice start/stop, recognition failures and speech output failures are logged locally as diagnostics. Speech transcripts and conversation text are not included in the diagnostic report.
+- Settings contains Memories, Developing mind and Diagnostics.
