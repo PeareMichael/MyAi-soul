@@ -70,7 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v0.3.6 phone_app/build/app/outputs/flutter-apk/app-debug.apk \
+          gh release create v0.3.6 build/app/outputs/flutter-apk/app-debug.apk \
             --title "MyAI – The Foundation 0.3.6" \
             --notes "Android debug APK for direct installation. Built and tested by GitHub Actions." \
             --target "$GITHUB_SHA"
