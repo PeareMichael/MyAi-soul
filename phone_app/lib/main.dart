@@ -648,7 +648,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   Widget _body() {
     if (!modelLoaded || loadingModel || downloading) return _setupPage();
     if (preOrientationAnswer == null) return _preOrientationPage();
-    if (answered < orientationQuestions.length) return _orientationPage();
+    if (personalitySession.stage != PersonalitySessionStage.personality) return _orientationPage();
     if (settingsOpen) return _settingsPage();
     return _chatPage();
   }
@@ -713,21 +713,21 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       ]);
 
   Widget _orientationPage() {
-    if (answered >= orientationQuestions.length) {
-      return Center(child: FilledButton(onPressed: () => setState(() => page = 1), child: const Text('Start chatting')));
-    }
+    final isCuriosity = personalitySession.stage == PersonalitySessionStage.curiosity;
+    final questionText = isCuriosity ? (personalitySession.pendingCuriosityQuestion ?? 'Thinking of a follow-up question…') : orientationQuestions[personalitySession.orientationAnswers.length];
+    final stepNumber = isCuriosity ? personalitySession.curiosityExchanges.length + 1 : personalitySession.orientationAnswers.length + 1;
     return ListView(padding: const EdgeInsets.all(22), children: [
-      Text('GETTING TO KNOW YOU  ·  ' + (answered + 1).toString().padLeft(2, '0') + ' / ' + orientationQuestions.length.toString(), style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
+      Text((isCuriosity ? 'FOLLOWING MY CURIOSITY  ·  ' : 'GETTING TO KNOW YOU  ·  ') + stepNumber.toString().padLeft(2, '0') + ' / 20', style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
       const SizedBox(height: 14),
-      LinearProgressIndicator(value: answered / orientationQuestions.length),
+      LinearProgressIndicator(value: isCuriosity ? (personalitySession.curiosityExchanges.length + 0.5) / 20 : answered / orientationQuestions.length),
       const SizedBox(height: 30),
-      Text(orientationQuestions[answered], style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
+      Text(questionText, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
       const SizedBox(height: 12),
-      const Text('There are no right answers. Your responses form a starting point, not a finished personality.'),
+      Text(isCuriosity ? 'Something in your answer made me curious. I would like to explore that thought a little further.' : 'There are no right answers. Your responses form a starting point, not a finished personality.'),
       const SizedBox(height: 22),
       TextField(controller: answerController, minLines: 5, maxLines: 9, decoration: const InputDecoration(hintText: 'Take your time…')),
       const SizedBox(height: 16),
-      FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : answered == orientationQuestions.length - 1 ? 'Finish orientation' : 'Save answer')),
+      FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : isCuriosity ? 'Answer follow-up' : 'Save answer')),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.orangeAccent)),
     ]);
   }
