@@ -500,7 +500,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       } else if (personalitySession.stage == PersonalitySessionStage.curiosity) {
         personalitySession.submitCuriosityAnswer(text);
         await _savePersonalitySession();
-        await _recordDiagnostic('curiosity', 'Curiosity follow-up \${personalitySession.curiosityExchanges.length}/20 saved.');
+        await _recordDiagnostic('curiosity', 'Curiosity follow-up ' + personalitySession.curiosityExchanges.length.toString() + '/20 saved.');
         if (personalitySession.stage == PersonalitySessionStage.personality) {
           await _createStartingProfile();
           if (mounted) setState(() => page = 1);
@@ -512,7 +512,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       }
       answerController.clear();
     } catch (e) {
-      await _recordDiagnostic('orientation_error', 'Could not save orientation step (\${e.runtimeType}).');
+      await _recordDiagnostic('orientation_error', 'Could not save orientation step (' + e.runtimeType.toString() + ').');
       if (mounted) setState(() => error = 'Could not save this answer: $e');
     } finally {
       if (mounted) setState(() => generating = false);
