@@ -73,3 +73,10 @@ pytest -q
 ## Version preservation
 
 Soul 0.0 and 0.01 remain separate checkpoints. This version is 0.02. Every accepted change gets a new sequential version and its own checkpoint; earlier versions are never overwritten.
+
+
+## Android phone build 0.3.6
+
+The Android beta source is in `phone_app/`. The GitHub Actions build runs Flutter analysis and tests, builds the debug APK, and publishes the APK as a direct GitHub Release asset. The Actions ZIP artifact remains as a secondary build record.
+
+Version 0.3.6 restores the full twenty-question orientation and keeps the prior 0.3.5 branch unchanged.
