@@ -868,7 +868,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         Text('Orientation: ' + answered.toString() + ' / ' + orientationQuestions.length.toString()),
         Text('Saved memories: ' + savedMemories.length.toString()),
         const SizedBox(height: 8),
-        const Text('Brain: local context, retrieval and orchestration · Personality Master 0.0.0 · 41-answer source'),
+        const Text('Brain 0.0.1 · Personality Generator 0.0.1 · 41-answer source'),
       ]);
 }
 
