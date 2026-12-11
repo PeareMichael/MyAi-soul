@@ -211,6 +211,10 @@ Earlier curiosity questions to avoid repeating:
   }
 
   void _validateProgress() {
+    if (preliminaryAnswer == null &&
+        (orientationAnswers.isNotEmpty || curiosityExchanges.isNotEmpty)) {
+      throw ArgumentError('Orientation cannot start before the preliminary reflection.');
+    }
     if (orientationAnswers.length > 20 ||
         curiosityExchanges.length > 20 ||
         curiosityExchanges.length > orientationAnswers.length ||
