@@ -100,12 +100,11 @@ class MasterPersonalitySource {
         'follow-ups (41 answered Q&A pairs in total).',
       );
     }
-    final indices = curiosity.map((item) => item.orientationIndex).toList()
-      ..sort();
     for (var i = 0; i < expectedCuriosityCount; i++) {
-      if (indices[i] != i) {
+      if (curiosity[i].orientationIndex != i) {
         throw ArgumentError(
-          'Each orientation answer must have exactly one curiosity follow-up.',
+          'Each orientation answer must have exactly one curiosity follow-up '
+          'in its original sequence.',
         );
       }
     }
