@@ -234,9 +234,6 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       if (modelLoaded && personalitySession.stage == PersonalitySessionStage.curiosity && personalitySession.pendingCuriosityQuestion == null) {
         await _prepareCuriosityQuestion();
       }
-      if (personalitySession.stage == PersonalitySessionStage.personality && savedProfile == null && modelLoaded) {
-        await _createStartingProfile();
-      }
       if (mounted) setState(() => ready = true);
     } catch (e) {
       await _recordDiagnostic('startup_error', 'Startup failed (${e.runtimeType}).');
@@ -394,6 +391,12 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       await controller.loadModel(modelPath: modelPath!, threads: 2, contextSize: 1024, gpuLayers: 0);
       if (mounted) setState(() { loadingModel = false; modelLoaded = true; });
       await _recordDiagnostic('model', 'Local model loaded successfully.');
+      final activePersonalityVersion = await store.getState('personality_generator_version');
+      if (personalitySession.stage == PersonalitySessionStage.personality &&
+          activePersonalityVersion != '0.0.1') {
+        await _createStartingProfile();
+        await _recordDiagnostic('personality_migration', 'Rebuilt the developing profile with Personality Generator 0.0.1 from the preserved 41-answer source.');
+      }
     } catch (e) {
       await _recordDiagnostic('model_load_error', 'Model load failed (${e.runtimeType}).');
       if (mounted) setState(() { loadingModel = false; modelLoaded = false; error = 'The model could not load on this phone: $e'; });
