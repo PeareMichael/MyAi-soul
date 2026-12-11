@@ -12,6 +12,10 @@ Master Personality 0.0.0 is built from one unified source set of exactly 41 answ
 
 All 41 pairs are retained as original source data. The generated personality core is a separate derived artifact; it never replaces the source record. Future personality versions can revisit this source and add later interaction evidence without mutating the 0.0.0 record.
 
+## Orientation session
+
+The package includes a resumable session controller for the complete sequence. It enforces the preliminary reflection first, then alternates each original orientation answer with one locally generated curiosity question and its answer. The pending curiosity question is serialized before display, so the host app can restore the exact step after an app restart. The personality stage is unavailable until all 41 answers are complete.
+
 ## Integration boundary
 
 The package has no Flutter, database, or model-runtime dependency. The host app supplies the answers, persists the JSON source record, calls its local model with `buildInitialCorePrompt`, and stores the generated core separately.
