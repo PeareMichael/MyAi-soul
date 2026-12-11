@@ -51,8 +51,7 @@ const orientationQuestions = [
 String normalizeCuriosityQuestion(String generated) {
   final question = generated
       .trim()
-      .replaceAll(RegExp(r'^[\\s"•-]+|[\\s"•-]+
-  late Database db;
+      .replaceAll(RegExp(r'^[\s"•-]+|[\s"•-]+$'), '');
 
   Future<void> open() async {
     final dir = await getApplicationDocumentsDirectory();
