@@ -1,19 +1,23 @@
-# MyAI – The Foundation | Soul 0.02 Beta
+# MyAI – The Foundation | Soul 0.03 Beta
 
-**Soul 0.02 replaces the demonstration responder with a real language-engine connection.** The phone-friendly web beta now uses Ollama by default or a local GGUF model. There are no simulated replies: if the engine is missing or offline, MyAI reports that clearly.
+**Soul 0.03 introduces the resonant-line voice interface.** It preserves the Soul 0.02 mind core and phone-friendly web beta while replacing the busy screen with one calm line that moves while MyAI thinks and speaks.
 
-## Start the language engine (recommended: Ollama)
+## What changed in 0.03
 
-1. Install Ollama on the computer that will run MyAI: https://ollama.com/
-2. Download a model in the Ollama app or run:
+- Minimal phone-first interface: one responsive line, conversation and message field.
+- Browser speech output for MyAI replies, using an available English system voice where possible.
+- The line animates while MyAI is speaking and gives a small pulse at speech word boundaries where the browser exposes them.
+- The ten-question orientation and existing chat API are preserved.
+- Previous Soul 0.0, 0.01 and 0.02 checkpoints are not overwritten.
+
+The line is a speech-state visualiser, not a microphone waveform or an analysis of the audio signal. Speech availability and voice quality depend on the browser and installed Android text-to-speech voices. If speech synthesis is unavailable, replies remain readable in the conversation.
+
+## Run
+
+Install and start a local language engine as described in the 0.02 instructions below. The recommended setup is Ollama on the computer hosting MyAI:
 
 ```bash
 ollama pull llama3.2:3b
-```
-
-3. Start the MyAI beta:
-
-```bash
 python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
@@ -21,47 +25,13 @@ pip install -e ".[web,test]"
 python -m soul.webapp
 ```
 
-Ollama is selected by default and is expected at `http://127.0.0.1:11434`. To use a different installed model, set `MYAI_OLLAMA_MODEL`. To use a different Ollama server, set `MYAI_OLLAMA_URL`.
+Open `http://127.0.0.1:8000` on the host. For an Android phone on the same trusted Wi-Fi network, set `MYAI_HOST=0.0.0.0`, start the server, then open `http://COMPUTER-LAN-IP:8000` on the phone and use the browser's **Add to Home Screen** option.
 
-## Alternative: run a GGUF model inside MyAI
-
-Install the optional local backend and set the model path:
-
-```bash
-pip install -e ".[web,local,test]"
-```
-
-Set `MYAI_PROVIDER=gguf` and `MYAI_MODEL_PATH` to the absolute path of a compatible GGUF instruction model before launching the app. The model weights are not bundled; hardware requirements depend on model size and quantization.
-
-## Open the phone beta
-
-On the computer, open http://127.0.0.1:8000. To use Android on the same trusted Wi-Fi network, start MyAI with a LAN-bound host:
-
-```bash
-MYAI_HOST=0.0.0.0 python -m soul.webapp
-```
-
-On Windows PowerShell:
-
-```powershell
-$env:MYAI_HOST="0.0.0.0"
-python -m soul.webapp
-```
-
-Then open `http://COMPUTER-LAN-IP:8000` on Android and use the browser's **Add to Home Screen** option. This is an installable-style web app, not a native APK. Do not expose this development server to the public internet.
-
-## What 0.02 does
-
-- Real text generation for orientation-based personality formation and chat.
-- Ollama integration by default, plus direct local GGUF inference.
-- Saved memories and recent conversation supplied as context to the model.
-- No demo/fake response path. Missing or unreachable engines return a clear error.
-- Ten-question orientation, persistent profile, memories and chat UI.
-- Versioned separately from the preserved 0.01 checkpoint.
+To use a local GGUF model instead, install `pip install -e ".[web,local,test]"`, set `MYAI_PROVIDER=gguf` and `MYAI_MODEL_PATH` to the model file, then start the app. Model weights are not bundled.
 
 ## Privacy and security
 
-The Ollama and GGUF options run inference on the configured machine. No cloud model provider is called by this version. Keep the computer and its data directory private. The beta has no user login or remote authentication; only use it on a trusted private network. Do not publicly deploy it until authentication, HTTPS and access controls have been added.
+Inference and data storage remain on the configured host. Conversation, orientation and memories are stored in the server's private data directory. This beta has no remote authentication; only use it on a trusted private network. Do not expose the development server publicly.
 
 ## Test
 
@@ -72,4 +42,4 @@ pytest -q
 
 ## Version preservation
 
-Soul 0.0 and 0.01 remain separate checkpoints. This version is 0.02. Every accepted change gets a new sequential version and its own checkpoint; earlier versions are never overwritten.
+Soul 0.0, 0.01 and 0.02 remain separate checkpoints. This 0.03 milestone is kept on its own branch. Every accepted significant change gets a new version checkpoint; earlier versions are never overwritten.
