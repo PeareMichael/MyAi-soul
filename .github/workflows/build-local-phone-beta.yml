@@ -61,7 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: myai-foundation-0.3.7-android-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: phone_app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -70,7 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v0.3.7 build/app/outputs/flutter-apk/app-debug.apk \
+          gh release create v0.3.7 phone_app/build/app/outputs/flutter-apk/app-debug.apk \
             --title "MyAI – The Foundation 0.3.7" \
             --notes "Android debug APK for direct installation. Built and tested by GitHub Actions." \
             --target "$GITHUB_SHA"
