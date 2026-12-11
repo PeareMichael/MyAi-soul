@@ -261,7 +261,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final messageRows = await store.messages();
     final lines = <String>[
       'MyAI – The Foundation diagnostic report',
-      'App version: 0.3.7 beta',
+      'App version: 0.3.9 integration build',
       'Platform: Android ${Platform.operatingSystemVersion}',
       'Model: SmolLM2 360M (local llama.cpp)',
       'Model loaded: $modelLoaded',
@@ -603,6 +603,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final answers = await store.answers();
     final memories = await store.memories();
     final recent = await store.messages(limit: 10);
+    final immutableSource = await store.getState('personality_source_data_0_0_0');
     final experiencePrompt = brain.buildExperienceInterpretationPrompt(
       developingProfile: profile,
       recentConversation: recent.reversed.map((m) => BodyChatMessage(
@@ -612,6 +613,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     );
     final evidence = <String>[
       experiencePrompt,
+      'Immutable Master Personality 0.0.0 source (all 41 original Q&A pairs): ' + (immutableSource ?? 'Not yet completed.'),
       'Original preliminary reflection: ' + preOrientationQuestion + '\n' + (preOrientationAnswer ?? ''),
       'Original orientation answers: ' + answers.map((a) => (a['question'] as String) + ': ' + (a['answer'] as String)).join('\n'),
       'Personality-interpreted Brain memories: ' + memories.take(8).map((m) => (m['topic'] as String) + ': ' + (m['body'] as String)).join('\n'),
@@ -700,7 +702,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
         const Divider(height: 1),
-        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI Soul · Beta 0.3.7')),
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI – The Foundation · 0.3.9')),
       ])),
       const SizedBox(height: 12),
       const Text('Voice conversation uses your phone’s speech recognition and built-in text-to-speech services. Microphone permission is requested when you first tap Speak.', style: TextStyle(color: Colors.white70)),
