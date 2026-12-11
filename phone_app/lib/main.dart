@@ -258,7 +258,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final messageRows = await store.messages();
     final lines = <String>[
       'MyAI – The Foundation diagnostic report',
-      'App version: 0.3.9 integration build',
+      'App version: 0.4.0',
       'Platform: Android ${Platform.operatingSystemVersion}',
       'Model: SmolLM2 360M (local llama.cpp)',
       'Model loaded: $modelLoaded',
@@ -783,7 +783,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
         const Divider(height: 1),
-        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI – The Foundation · 0.3.9')),
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI – The Foundation · 0.4.0')),
       ])),
       const SizedBox(height: 12),
       const Text('Voice conversation uses your phone’s speech recognition and built-in text-to-speech services. Microphone permission is requested when you first tap Speak.', style: TextStyle(color: Colors.white70)),
