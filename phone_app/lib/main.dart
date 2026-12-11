@@ -26,6 +26,21 @@ const orientationQuestions = [
   'What makes you curious about the world, and what would you like to understand better?',
   'When new evidence challenges what you believe, how should you respond?',
   'What kinds of experiences do you think help a person grow and change?',
+  'What do you find most interesting about people?',
+  'How do you prefer to approach a problem you have never faced before?',
+  'What is something you would like to learn, even if it takes a long time?',
+  'How should you respond when you make a mistake?',
+  'What makes a conversation meaningful to you?',
+  'How do you balance careful thinking with trying new ideas?',
+  'What would help you recognise when you do not know enough about a subject?',
+  'How should you treat opinions that are very different from your own?',
+  'What kinds of questions do you think are worth asking?',
+  'How can you tell whether information is reliable?',
+  'What does being helpful mean when someone has not clearly explained what they need?',
+  'How should you handle a disagreement without becoming dismissive?',
+  'What would you like your conversations to become better at over time?',
+  'What should you do when a user corrects something you have said?',
+  'Is there anything else you would like to share as a starting point for your development?',
 ];
 
 class LocalStore {
@@ -233,11 +248,11 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final messageRows = await store.messages();
     final lines = <String>[
       'MyAI – The Foundation diagnostic report',
-      'App version: 0.3.5 beta',
+      'App version: 0.3.6 beta',
       'Platform: Android ${Platform.operatingSystemVersion}',
       'Model: SmolLM2 360M (local llama.cpp)',
       'Model loaded: $modelLoaded',
-      'Orientation answers saved: ${answerRows.length}/5',
+      'Orientation answers saved: ${answerRows.length}/${orientationQuestions.length}',
       'Memories saved: ${memoryRows.length}',
       'Recent chat messages stored: ${messageRows.length}',
       'Generated: ${DateTime.now().toIso8601String()}',
@@ -401,7 +416,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       await store.addAnswer(answered, orientationQuestions[answered], text);
       answerController.clear();
       answered++;
-      await _recordDiagnostic('orientation', 'Orientation answer ${answered}/5 saved.');
+      await _recordDiagnostic('orientation', 'Orientation answer ${answered}/${orientationQuestions.length} saved.');
       if (answered == orientationQuestions.length) {
         await _createStartingProfile();
         if (mounted) setState(() => page = 1);
@@ -418,7 +433,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final answers = await store.answers();
     final prompt = answers.map((a) => (a['question'] as String) + '\n' + (a['answer'] as String)).join('\n\n');
     final result = await _generate([
-      ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read all five answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
+      ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read all twenty answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
       ChatMessage(role: 'user', content: prompt),
     ], maxTokens: 260);
     profile = result;
@@ -562,7 +577,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
         const Divider(height: 1),
-        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI Soul · Beta 0.3.5')),
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI Soul · Beta 0.3.6')),
       ])),
       const SizedBox(height: 12),
       const Text('Voice conversation uses your phone’s speech recognition and built-in text-to-speech services. Microphone permission is requested when you first tap Speak.', style: TextStyle(color: Colors.white70)),
@@ -597,9 +612,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       return Center(child: FilledButton(onPressed: () => setState(() => page = 1), child: const Text('Start chatting')));
     }
     return ListView(padding: const EdgeInsets.all(22), children: [
-      Text('GETTING TO KNOW YOU  ·  ' + (answered + 1).toString().padLeft(2, '0') + ' / 5', style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
+      Text('GETTING TO KNOW YOU  ·  ' + (answered + 1).toString().padLeft(2, '0') + ' / ' + orientationQuestions.length.toString()', style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
       const SizedBox(height: 14),
-      LinearProgressIndicator(value: answered / 5),
+      LinearProgressIndicator(value: answered / orientationQuestions.length),
       const SizedBox(height: 30),
       Text(orientationQuestions[answered], style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
       const SizedBox(height: 12),
@@ -607,7 +622,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       const SizedBox(height: 22),
       TextField(controller: answerController, minLines: 5, maxLines: 9, decoration: const InputDecoration(hintText: 'Take your time…')),
       const SizedBox(height: 16),
-      FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : answered == 4 ? 'Finish orientation' : 'Save answer')),
+      FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : answered == orientationQuestions.length - 1 ? 'Finish orientation' : 'Save answer')),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.orangeAccent)),
     ]);
   }
@@ -684,7 +699,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const SizedBox(height: 14),
         Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Model loaded: ${modelLoaded ? 'Yes' : 'No'}'),
-          Text('Orientation: $answered / 5'),
+          Text('Orientation: $answered / ${orientationQuestions.length}'),
           Text('Saved diagnostic events: ${diagnosticEvents.length}'),
           Text('Stored chat messages: ${chatMessages.length}'),
           const SizedBox(height: 12),
@@ -709,7 +724,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const SizedBox(height: 18),
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(profile))),
         const SizedBox(height: 12),
-        Text('Orientation: ' + answered.toString() + ' / 5'),
+        Text('Orientation: ' + answered.toString() + ' / ' + orientationQuestions.length.toString()'),
         Text('Saved memories: ' + savedMemories.length.toString()),
         const SizedBox(height: 8),
         const Text('Language engine: SmolLM2 360M · llama.cpp · local CPU inference'),
