@@ -12,7 +12,7 @@ class JsonStore:
         self._lock = RLock()
 
     def _path(self, name: str) -> Path:
-        if "/" in name or "\\\\" in name or name.startswith("."):
+        if not name.isidentifier():
             raise ValueError("Invalid store name")
         return self.directory / f"{name}.json"
 
