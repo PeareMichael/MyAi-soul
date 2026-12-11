@@ -1,0 +1,31 @@
+name: Master Personality 0.0.0 validation
+
+on:
+  push:
+    branches:
+      - personality/master-0.0.0
+  pull_request:
+    paths:
+      - 'personality_master_0_0_0/**'
+      - '.github/workflows/test-master-personality.yml'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: personality_master_0_0_0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: Resolve dependencies
+        run: dart pub get
+      - name: Format check
+        run: dart format --output=none --set-exit-if-changed .
+      - name: Static analysis
+        run: dart analyze
+      - name: Unit tests
+        run: dart test
