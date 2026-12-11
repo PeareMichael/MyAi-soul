@@ -41,7 +41,7 @@ jobs:
         run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
-          name: myai-foundation-0.3-android-debug
+          name: myai-foundation-0.3.2-android-debug
           path: phone_app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
