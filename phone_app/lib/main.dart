@@ -451,23 +451,52 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   }
 
   Future<void> _restorePersonalitySession(List<Map<String, Object?>> legacyAnswers) async {
-    final saved = await store.getState('personality_session_0_0_1') ?? await store.getState('personality_session_0_0_0');
-    if (saved != null) {
-      personalitySession = PersonalityGeneratorSession.fromJson(Map<String, Object?>.from(jsonDecode(saved) as Map));
-      return;
+    // Prefer the current session, but recover from an invalid/corrupt snapshot
+    // rather than allowing one bad local record to prevent the app starting.
+    final candidates = [
+      ('0.0.1', await store.getState('personality_session_0_0_1')),
+      ('0.0.0', await store.getState('personality_session_0_0_0')),
+    ];
+    for (final candidate in candidates) {
+      final saved = candidate.$2;
+      if (saved == null) continue;
+      try {
+        personalitySession = PersonalityGeneratorSession.fromJson(
+          Map<String, Object?>.from(jsonDecode(saved) as Map),
+        );
+        if (candidate.$1 != '0.0.1') {
+          await _savePersonalitySession();
+          await _recordDiagnostic('personality_session_migration', 'Recovered the compatible 0.0.0 session into the 0.0.1 session slot.');
+        }
+        return;
+      } catch (e) {
+        // Keep the original serialized snapshot available for recovery.
+        await store.setState('personality_session_recovery_${candidate.$1}', saved);
+        await _recordDiagnostic('personality_session_recovery', 'Could not load the ${candidate.$1} session snapshot (${e.runtimeType}); preserved it for recovery.');
+      }
     }
+
     personalitySession = PersonalityGeneratorSession();
     final reflection = await store.getState('pre_orientation_reflection');
     if (reflection != null && reflection.trim().isNotEmpty) {
       personalitySession.preliminaryAnswer = PersonalityAnswer(question: preOrientationQuestion, answer: reflection);
     }
-    for (final row in legacyAnswers) {
-      if (personalitySession.preliminaryAnswer == null || personalitySession.orientationAnswers.length >= 20) break;
-      final index = personalitySession.orientationAnswers.length;
-      personalitySession.orientationAnswers.add(PersonalityAnswer(
-        question: row['question'] as String? ?? orientationQuestions[index],
-        answer: row['answer'] as String,
-      ));
+
+    // Older builds stored orientation answers without their paired curiosity
+    // exchanges. Preserve every original row, but do not mislabel those rows
+    // as a complete 41-answer source or fabricate missing follow-up answers.
+    if (legacyAnswers.isNotEmpty) {
+      await store.setState('legacy_orientation_answers_preserved_0_0_1', jsonEncode(legacyAnswers));
+      if (legacyAnswers.length == 1 &&
+          personalitySession.preliminaryAnswer != null) {
+        final row = legacyAnswers.first;
+        personalitySession.orientationAnswers.add(PersonalityAnswer(
+          question: row['question'] as String? ?? orientationQuestions.first,
+          answer: row['answer'] as String,
+        ));
+      } else if (legacyAnswers.length > 1) {
+        await _recordDiagnostic('orientation_migration', 'Preserved ${legacyAnswers.length} legacy orientation answers without promoting them into the new 41-answer source because their curiosity pairs are missing.');
+      }
     }
     await _savePersonalitySession();
   }
