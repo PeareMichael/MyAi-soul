@@ -21,7 +21,7 @@ void main() {
       expect(source.allQuestionAnswers, hasLength(41));
       expect(source.curiosity.first.orientationIndex, 0);
       expect(source.curiosity.last.orientationIndex, 19);
-      expect(const MasterPersonalityBuilder().buildInitialCorePrompt(source), contains('all 41 pairs'));
+      expect(const MasterPersonalityBuilder().buildInitialCorePrompt(source), contains('complete source record below'));
     });
 
     test('session can resume with a pending curiosity question', () {
