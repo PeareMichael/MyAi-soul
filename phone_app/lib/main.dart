@@ -1,0 +1,444 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:llama_flutter_android/llama_flutter_android.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart';
+
+const modelName = 'SmolLM2-360M-Instruct-Q4_K_M.gguf';
+const modelUrl = 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf';
+const modelBytes = 271000000;
+
+const orientationQuestions = [
+  'How do you think people should treat themselves?',
+  'What does being kind to another person mean to you?',
+  'How should we treat someone whose life or opinions are very different from ours?',
+  'What can you do when you do not understand why someone acted a certain way?',
+  'What do you think matters when someone has been hurt by another person?',
+  'What helps you decide whether someone can be trusted?',
+  'What does fairness mean when two people need different things?',
+  'How do you think people should respond when they make a mistake?',
+  'What makes a relationship between people healthy and worthwhile?',
+  'What do you think is most important for people to understand about one another?',
+];
+
+class LocalStore {
+  late Database db;
+
+  Future<void> open() async {
+    final dir = await getApplicationDocumentsDirectory();
+    db = await openDatabase(
+      p.join(dir.path, 'myai_foundation_003.db'),
+      version: 1,
+      onCreate: (d, version) async {
+        await d.execute('CREATE TABLE answers (id INTEGER PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL)');
+        await d.execute('CREATE TABLE memories (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
+        await d.execute('CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
+        await d.execute('CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+      },
+    );
+  }
+
+  Future<List<Map<String, Object?>>> answers() => db.query('answers', orderBy: 'id');
+  Future<List<Map<String, Object?>>> memories() => db.query('memories', orderBy: 'id DESC');
+  Future<List<Map<String, Object?>>> messages({int limit = 80}) => db.query('messages', orderBy: 'id DESC', limit: limit);
+  Future<String?> getState(String key) async {
+    final rows = await db.query('state', where: 'key=?', whereArgs: [key], limit: 1);
+    return rows.isEmpty ? null : rows.first['value'] as String;
+  }
+  Future<void> setState(String key, String value) => db.insert('state', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
+  Future<void> addAnswer(int id, String question, String answer) => db.insert('answers', {'id': id, 'question': question, 'answer': answer});
+  Future<void> addMemory(String topic, String body) => db.insert('memories', {'topic': topic, 'body': body, 'created_at': DateTime.now().toIso8601String()});
+  Future<void> addMessage(String role, String body) => db.insert('messages', {'role': role, 'body': body, 'created_at': DateTime.now().toIso8601String()});
+}
+
+void main() => runApp(const MyAiApp());
+
+class MyAiApp extends StatelessWidget {
+  const MyAiApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'MyAI – The Foundation',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: const Color(0xFF101923),
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF71C7B2), brightness: Brightness.dark),
+          useMaterial3: true,
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: const Color(0xFF1B2936),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+          ),
+        ),
+        home: const FoundationHome(),
+      );
+}
+
+class FoundationHome extends StatefulWidget {
+  const FoundationHome({super.key});
+
+  @override
+  State<FoundationHome> createState() => _FoundationHomeState();
+}
+
+class _FoundationHomeState extends State<FoundationHome> {
+  final store = LocalStore();
+  final controller = LlamaController();
+  final answerController = TextEditingController();
+  final chatController = TextEditingController();
+  final memoryController = TextEditingController();
+  final topicController = TextEditingController();
+  final scrollController = ScrollController();
+
+  bool ready = false;
+  bool downloading = false;
+  bool loadingModel = false;
+  bool generating = false;
+  bool modelLoaded = false;
+  double downloadProgress = 0;
+  int page = 0;
+  int answered = 0;
+  int userTurnCount = 0;
+  String? error;
+  String profile = 'Your personality will begin developing after orientation.';
+  List<Map<String, Object?>> chatMessages = [];
+  List<Map<String, Object?>> savedMemories = [];
+  String? modelPath;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void dispose() {
+    answerController.dispose();
+    chatController.dispose();
+    memoryController.dispose();
+    topicController.dispose();
+    scrollController.dispose();
+    controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    try {
+      await store.open();
+      final a = await store.answers();
+      final savedProfile = await store.getState('personality');
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File(p.join(dir.path, modelName));
+      modelPath = await file.exists() ? file.path : null;
+      chatMessages = (await store.messages()).reversed.toList();
+      savedMemories = await store.memories();
+      answered = a.length;
+      userTurnCount = chatMessages.where((m) => m['role'] == 'user').length;
+      if (savedProfile != null) profile = savedProfile;
+      if (modelPath != null) {
+        await _loadModel();
+      }
+      if (mounted) setState(() => ready = true);
+    } catch (e) {
+      if (mounted) setState(() { error = 'Could not start local storage: $e'; ready = true; });
+    }
+  }
+
+  Future<void> _downloadModel() async {
+    if (downloading || loadingModel) return;
+    setState(() { downloading = true; error = null; downloadProgress = 0; });
+    final dir = await getApplicationDocumentsDirectory();
+    final destination = File(p.join(dir.path, modelName));
+    final partial = File(destination.path + '.part');
+    final client = http.Client();
+    try {
+      final response = await client.send(http.Request('GET', Uri.parse(modelUrl)));
+      if (response.statusCode != 200) throw Exception('Model download returned HTTP ' + response.statusCode.toString());
+      final total = response.contentLength ?? modelBytes;
+      var received = 0;
+      final sink = partial.openWrite();
+      try {
+        await for (final chunk in response.stream) {
+          sink.add(chunk);
+          received += chunk.length;
+          if (mounted) setState(() => downloadProgress = (received / total).clamp(0, 1).toDouble());
+        }
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
+      if (received < 200000000) throw Exception('The model download looks incomplete. Please try again.');
+      if (await destination.exists()) await destination.delete();
+      await partial.rename(destination.path);
+      modelPath = destination.path;
+      await _loadModel();
+    } catch (e) {
+      if (await partial.exists()) await partial.delete();
+      if (mounted) setState(() => error = 'Model setup failed: $e');
+    } finally {
+      client.close();
+      if (mounted) setState(() => downloading = false);
+    }
+  }
+
+  Future<void> _loadModel() async {
+    if (modelPath == null || loadingModel) return;
+    setState(() { loadingModel = true; error = null; });
+    try {
+      await controller.loadModel(modelPath: modelPath!, threads: 2, contextSize: 1024, gpuLayers: 0);
+      if (mounted) setState(() { loadingModel = false; modelLoaded = true; });
+    } catch (e) {
+      if (mounted) setState(() { loadingModel = false; modelLoaded = false; error = 'The model could not load on this phone: $e'; });
+    }
+  }
+
+  Future<String> _generate(List<ChatMessage> messages, {int maxTokens = 220}) async {
+    final output = StringBuffer();
+    await for (final token in controller.generateChat(
+      messages: messages,
+      template: 'chatml',
+      maxTokens: maxTokens,
+      temperature: 0.7,
+      topP: 0.9,
+      repeatPenalty: 1.12,
+    )) {
+      output.write(token);
+      if (mounted) setState(() {});
+    }
+    final result = output.toString().trim();
+    if (result.isEmpty) throw Exception('The local model returned an empty response.');
+    return result;
+  }
+
+  Future<void> _submitAnswer() async {
+    final text = answerController.text.trim();
+    if (text.isEmpty || answered >= orientationQuestions.length || generating) return;
+    setState(() { generating = true; error = null; });
+    try {
+      await store.addAnswer(answered, orientationQuestions[answered], text);
+      answerController.clear();
+      answered++;
+      if (answered == orientationQuestions.length) {
+        await _createStartingProfile();
+        if (mounted) setState(() => page = 1);
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = 'Could not save this answer: $e');
+    } finally {
+      if (mounted) setState(() => generating = false);
+    }
+  }
+
+  Future<void> _createStartingProfile() async {
+    final answers = await store.answers();
+    final prompt = answers.map((a) => (a['question'] as String) + '\n' + (a['answer'] as String)).join('\n\n');
+    final result = await _generate([
+      ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read the ten answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
+      ChatMessage(role: 'user', content: prompt),
+    ], maxTokens: 260);
+    profile = result;
+    await store.setState('personality', profile);
+  }
+
+  Future<void> _sendMessage() async {
+    final text = chatController.text.trim();
+    if (text.isEmpty || generating) return;
+    chatController.clear();
+    await store.addMessage('user', text);
+    setState(() {
+      chatMessages.add({'role': 'user', 'body': text});
+      generating = true;
+      error = null;
+    });
+    try {
+      final recent = chatMessages.length > 8 ? chatMessages.sublist(chatMessages.length - 8) : chatMessages;
+      final memoryText = savedMemories.take(5).map((m) => (m['topic'] as String) + ': ' + (m['body'] as String)).join('\n');
+      final messages = <ChatMessage>[
+        ChatMessage(role: 'system', content: 'You are MyAI – The Foundation. Be curious, thoughtful, honest and concise. You are a developing AI system, not a human; do not claim consciousness or human feelings. Never invent memories. Use the tentative personality profile as context, not a rigid script. Profile: ' + profile + '\nUser-provided memories:\n' + memoryText),
+      ];
+      for (final m in recent) {
+        messages.add(ChatMessage(role: m['role'] as String, content: m['body'] as String));
+      }
+      final reply = await _generate(messages);
+      await store.addMessage('assistant', reply);
+      if (mounted) setState(() => chatMessages.add({'role': 'assistant', 'body': reply}));
+      userTurnCount++;
+      if (userTurnCount > 0 && userTurnCount % 5 == 0) {
+        await _refreshPersonality();
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = 'Local AI error: $e');
+    } finally {
+      if (mounted) setState(() => generating = false);
+    }
+  }
+
+  Future<void> _refreshPersonality() async {
+    final answers = await store.answers();
+    final memories = await store.memories();
+    final recent = await store.messages(limit: 10);
+    final evidence = <String>[
+      'Orientation: ' + answers.map((a) => (a['question'] as String) + ': ' + (a['answer'] as String)).join('\n'),
+      'User-provided memories: ' + memories.take(8).map((m) => (m['topic'] as String) + ': ' + (m['body'] as String)).join('\n'),
+      'Recent conversation: ' + recent.reversed.map((m) => (m['role'] as String) + ': ' + (m['body'] as String)).join('\n'),
+      'Previous tentative profile: ' + profile,
+    ].join('\n\n');
+    final updated = await _generate([
+      ChatMessage(role: 'system', content: 'Update the tentative personality foundation using new evidence. Keep it flexible and revisable. Identify patterns, uncertainty and possible changes. Do not claim human feelings or consciousness. Write a compact profile.'),
+      ChatMessage(role: 'user', content: evidence),
+    ], maxTokens: 220);
+    profile = updated;
+    await store.setState('personality', profile);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _saveMemory() async {
+    final body = memoryController.text.trim();
+    if (body.isEmpty) return;
+    await store.addMemory(topicController.text.trim().isEmpty ? 'general' : topicController.text.trim(), body);
+    memoryController.clear();
+    topicController.clear();
+    savedMemories = await store.memories();
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    return Scaffold(
+      appBar: AppBar(
+        title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('MyAI', style: TextStyle(fontWeight: FontWeight.bold)),
+          Text('THE FOUNDATION · ON-DEVICE', style: TextStyle(fontSize: 10, letterSpacing: 1.4)),
+        ]),
+        actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: Text(modelLoaded ? 'LOCAL' : 'SETUP', style: const TextStyle(fontSize: 11, letterSpacing: 1.2))))],
+      ),
+      body: _body(),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: page,
+        onDestinationSelected: (i) => setState(() => page = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Chat'),
+          NavigationDestination(icon: Icon(Icons.bookmark_border), label: 'Memory'),
+          NavigationDestination(icon: Icon(Icons.psychology_outlined), label: 'Mind'),
+        ],
+      ),
+    );
+  }
+
+  Widget _body() {
+    if (!modelLoaded || loadingModel || downloading) return _setupPage();
+    if (error != null && page == 0) return _setupPage();
+    switch (page) {
+      case 0: return _orientationPage();
+      case 1: return _chatPage();
+      case 2: return _memoryPage();
+      default: return _profilePage();
+    }
+  }
+
+  Widget _setupPage() => ListView(padding: const EdgeInsets.all(22), children: [
+        const SizedBox(height: 24),
+        const Text('A mind that develops', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 12),
+        const Text('MyAI runs its language model directly on this phone. Once the model is installed, chatting works offline. No AI subscription, API key or daily provider allowance.'),
+        const SizedBox(height: 24),
+        Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('PHONE MODEL', style: TextStyle(letterSpacing: 1.4, fontSize: 11)),
+          const SizedBox(height: 6),
+          const Text('SmolLM2 · 360 million parameters · 4-bit', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          const Text('About 271 MB to download. This small model is chosen to give the Xperia L3 a better chance of running locally. Response quality is more limited than a large cloud model.'),
+          const SizedBox(height: 12),
+          if (downloading) LinearProgressIndicator(value: downloadProgress),
+          if (downloading) Text('Downloading ' + (downloadProgress * 100).toStringAsFixed(0) + '%'),
+          if (loadingModel) const Text('Loading the model into phone memory…'),
+          if (!downloading && !loadingModel) FilledButton.icon(onPressed: _downloadModel, icon: const Icon(Icons.download), label: const Text('Download free model')),
+        ]))),
+        if (error != null) Padding(padding: const EdgeInsets.only(top: 16), child: Text(error!, style: const TextStyle(color: Colors.orangeAccent))),
+        const SizedBox(height: 12),
+        const Text('The model is downloaded once from Hugging Face. Use Wi-Fi if you want to avoid mobile data usage. Model and personal data stay in this app on your phone.', style: TextStyle(color: Colors.white70)),
+      ]);
+
+  Widget _orientationPage() {
+    if (answered >= orientationQuestions.length) {
+      return Center(child: FilledButton(onPressed: () => setState(() => page = 1), child: const Text('Start chatting')));
+    }
+    return ListView(padding: const EdgeInsets.all(22), children: [
+      Text('FIRST STEPS  ·  ' + (answered + 1).toString().padLeft(2, '0') + ' / 10', style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
+      const SizedBox(height: 14),
+      LinearProgressIndicator(value: answered / 10),
+      const SizedBox(height: 30),
+      Text(orientationQuestions[answered], style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 12),
+      const Text('There are no right answers. Your responses form a starting point, not a finished personality.'),
+      const SizedBox(height: 22),
+      TextField(controller: answerController, minLines: 5, maxLines: 9, decoration: const InputDecoration(hintText: 'Take your time…')),
+      const SizedBox(height: 16),
+      FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : answered == 9 ? 'Finish orientation' : 'Save answer')),
+      if (error != null) Text(error!, style: const TextStyle(color: Colors.orangeAccent)),
+    ]);
+  }
+
+  Widget _chatPage() => Column(children: [
+        Expanded(child: ListView.builder(
+          controller: scrollController,
+          padding: const EdgeInsets.all(14),
+          itemCount: chatMessages.length + (generating ? 1 : 0),
+          itemBuilder: (context, index) {
+            if (index >= chatMessages.length) return const Padding(padding: EdgeInsets.all(12), child: Text('MyAI is thinking…', style: TextStyle(color: Colors.tealAccent)));
+            final m = chatMessages[index];
+            final isUser = m['role'] == 'user';
+            return Align(
+              alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 320),
+                margin: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(color: isUser ? const Color(0xFF28584F) : const Color(0xFF1B2936), borderRadius: BorderRadius.circular(15)),
+                child: Text(m['body'] as String),
+              ),
+            );
+          },
+        )),
+        if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.orangeAccent))),
+        SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 10), child: Row(children: [
+          Expanded(child: TextField(controller: chatController, minLines: 1, maxLines: 4, decoration: const InputDecoration(hintText: 'Talk to MyAI…'))),
+          const SizedBox(width: 8),
+          IconButton.filled(onPressed: generating ? null : _sendMessage, icon: const Icon(Icons.arrow_upward)),
+        ]))),
+      ]);
+
+  Widget _memoryPage() => ListView(padding: const EdgeInsets.all(18), children: [
+        const Text('Memories', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+        const Text('Things you choose to tell MyAI. Stored only on this phone.'),
+        const SizedBox(height: 16),
+        TextField(controller: topicController, decoration: const InputDecoration(hintText: 'Topic (optional)')),
+        const SizedBox(height: 8),
+        TextField(controller: memoryController, minLines: 3, maxLines: 5, decoration: const InputDecoration(hintText: 'Something to remember…')),
+        const SizedBox(height: 8),
+        FilledButton(onPressed: _saveMemory, child: const Text('Save memory')),
+        const SizedBox(height: 18),
+        for (final m in savedMemories) Card(child: ListTile(title: Text(m['topic'] as String), subtitle: Text(m['body'] as String))),
+      ]);
+
+  Widget _profilePage() => ListView(padding: const EdgeInsets.all(22), children: [
+        const Text('Developing identity', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('This is a changing interpretation, not a fixed personality. It is refreshed as MyAI learns from later conversations and memories.'),
+        const SizedBox(height: 18),
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(profile))),
+        const SizedBox(height: 12),
+        Text('Orientation: ' + answered.toString() + ' / 10'),
+        Text('Saved memories: ' + savedMemories.length.toString()),
+        const SizedBox(height: 8),
+        const Text('Language engine: SmolLM2 360M · llama.cpp · local CPU inference'),
+      ]);
+}
