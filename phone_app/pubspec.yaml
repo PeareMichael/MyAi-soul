@@ -1,7 +1,7 @@
 name: myai_foundation
-description: MyAI – The Foundation 0.3.8 BODY module.
+description: MyAI – The Foundation integrated BODY, Brain and Personality app.
 publish_to: none
-version: 0.3.8+1
+version: 0.3.9+1
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:
@@ -14,6 +14,8 @@ dependencies:
   path: ^1.9.1
   speech_to_text: ^7.3.0
   flutter_tts: ^4.2.3
+  myai_master_personality:
+    path: ../personality_master_0_0_0
 dev_dependencies:
   flutter_test:
     sdk: flutter
