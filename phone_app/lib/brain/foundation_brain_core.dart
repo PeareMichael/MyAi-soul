@@ -1,0 +1,99 @@
+import 'dart:math' as math;
+
+import '../shared/module_data.dart';
+
+/// Dart/Android port of the standalone Brain's orchestration responsibilities.
+/// The native Flutter model runtime remains the inference provider; this class
+/// owns context assembly, retrieval and the hand-off to Personality.
+class FoundationBrainCore {
+  const FoundationBrainCore();
+
+  Set<String> _terms(String text) => RegExp(r"[a-z0-9']+")
+      .allMatches(text.toLowerCase())
+      .map((m) => m.group(0)!)
+      .where((w) => w.length > 2)
+      .toSet();
+
+  /// Lexical retrieval mirrors Brain 0.0.1 while remaining deterministic and
+  /// local. Ranking uses overlap normalised by query size.
+  List<BodyMemory> retrieve({
+    required String query,
+    required List<BodyMemory> memories,
+    int limit = 5,
+  }) {
+    final terms = _terms(query);
+    if (terms.isEmpty) return const [];
+    final ranked = memories.map((memory) {
+      final memoryTerms = _terms('${memory.topic} ${memory.content}');
+      final overlap = terms.intersection(memoryTerms).length;
+      final score = overlap / math.sqrt(terms.length * math.max(1, memoryTerms.length));
+      return (memory: memory, score: score);
+    }).where((item) => item.score > 0).toList()
+      ..sort((a, b) => b.score.compareTo(a.score));
+    return ranked.take(limit).map((item) => item.memory).toList();
+  }
+
+  /// Personality interprets raw input before the Brain commits it to Memory.
+  String buildMemoryInterpretationPrompt({
+    required String developingProfile,
+    required String topic,
+    required String rawInformation,
+  }) => '''
+You are MyAI's developing Personality interpretation stage.
+Interpret this new information before it is committed to the Brain's Memory.
+Do not merely copy it or invent facts. Separate explicit information from
+tentative interpretation. Preserve uncertainty, context and contradictions.
+Return a concise memory record that will help future conversations.
+
+Current developing personality context:
+$developingProfile
+
+Topic: $topic
+Raw information supplied:
+$rawInformation
+''';
+
+  String buildConversationSystemPrompt({
+    required String developingProfile,
+    required List<BodyMemory> relevantMemories,
+  }) {
+    final memoryContext = relevantMemories.isEmpty
+        ? '(No directly relevant stored memories were retrieved.)'
+        : relevantMemories.map((m) => '- ${m.topic}: ${m.content}').join('\n');
+    return '''
+You are MyAI – The Foundation. The Brain coordinates this conversation.
+Use the developing Personality as flexible context, never as a fixed script.
+Do not invent memories, claim human consciousness or feelings, or present
+uncertain interpretations as facts. Ask thoughtful questions when useful.
+
+Personality interpretation:
+$developingProfile
+
+Relevant Memory retrieved by the Brain:
+$memoryContext
+''';
+  }
+
+  /// Creates an experience for Personality to interpret after a conversation
+  /// checkpoint. The raw transcript remains in conversation storage.
+  String buildExperienceInterpretationPrompt({
+    required String developingProfile,
+    required List<BodyChatMessage> recentConversation,
+  }) {
+    final transcript = recentConversation
+        .map((m) => '${m.role}: ${m.content}')
+        .join('\n');
+    return '''
+Interpret this recent MyAI experience for ongoing personality development.
+Identify evidence about interests, questions, preferences, learning and
+interaction patterns. Distinguish observations from hypotheses. Do not invent
+facts or claim human feelings. Keep the profile revisable.
+
+Current profile:
+$developingProfile
+
+Recent experience:
+$transcript
+''';
+  }
+}
