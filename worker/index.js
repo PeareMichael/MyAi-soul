@@ -10,7 +10,7 @@ const QUESTIONS = [
   ["relationships","What makes a relationship between people healthy and worthwhile?"],
   ["values","What do you think is most important for people to understand about one another?"]
 ];
-const MODEL = "@cf/meta/llama-3.2-3b-instruct";
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const json = (data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const now = ()=>new Date().toISOString();
 async function sign(payload,secret){
