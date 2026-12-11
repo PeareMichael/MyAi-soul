@@ -29,6 +29,15 @@ const orientationQuestions = [
   'How do you think people should respond when they make a mistake?',
   'What makes a relationship between people healthy and worthwhile?',
   'What do you think is most important for people to understand about one another?',
+  'What makes you curious about the world, and what would you like to understand better?',
+  'When two explanations both seem possible, how would you decide what to believe?',
+  'How should someone respond when new evidence changes what they once believed?',
+  'What do you think makes a question worth asking?',
+  'How can someone balance being confident with staying open to being wrong?',
+  'What does it mean to listen carefully rather than simply wait to reply?',
+  'How should people handle disagreements when neither side has the whole picture?',
+  'What kinds of experiences do you think help a person grow and change?',
+  'If you could keep exploring one big question throughout your development, what would it be?',
 ];
 
 class LocalStore {
@@ -203,7 +212,7 @@ class _FoundationHomeState extends State<FoundationHome> {
       'Platform: Android ${Platform.operatingSystemVersion}',
       'Model: SmolLM2 360M (local llama.cpp)',
       'Model loaded: $modelLoaded',
-      'Orientation answers saved: ${answerRows.length}/10',
+      'Orientation answers saved: ${answerRows.length}/20',
       'Memories saved: ${memoryRows.length}',
       'Recent chat messages stored: ${messageRows.length}',
       'Generated: ${DateTime.now().toIso8601String()}',
@@ -554,9 +563,9 @@ class _FoundationHomeState extends State<FoundationHome> {
       return Center(child: FilledButton(onPressed: () => setState(() => page = 1), child: const Text('Start chatting')));
     }
     return ListView(padding: const EdgeInsets.all(22), children: [
-      Text('FIRST STEPS  ·  ' + (answered + 1).toString().padLeft(2, '0') + ' / 10', style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
+      Text('FIRST STEPS  ·  ' + (answered + 1).toString().padLeft(2, '0') + ' / 20', style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
       const SizedBox(height: 14),
-      LinearProgressIndicator(value: answered / 10),
+      LinearProgressIndicator(value: answered / 20),
       const SizedBox(height: 30),
       Text(orientationQuestions[answered], style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
       const SizedBox(height: 12),
@@ -564,7 +573,7 @@ class _FoundationHomeState extends State<FoundationHome> {
       const SizedBox(height: 22),
       TextField(controller: answerController, minLines: 5, maxLines: 9, decoration: const InputDecoration(hintText: 'Take your time…')),
       const SizedBox(height: 16),
-      FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : answered == 9 ? 'Finish orientation' : 'Save answer')),
+      FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : answered == 19 ? 'Finish orientation' : 'Save answer')),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.orangeAccent)),
     ]);
   }
@@ -653,7 +662,7 @@ class _FoundationHomeState extends State<FoundationHome> {
         const SizedBox(height: 18),
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(profile))),
         const SizedBox(height: 12),
-        Text('Orientation: ' + answered.toString() + ' / 10'),
+        Text('Orientation: ' + answered.toString() + ' / 20'),
         Text('Saved memories: ' + savedMemories.length.toString()),
         const SizedBox(height: 8),
         const Text('Language engine: SmolLM2 360M · llama.cpp · local CPU inference'),
