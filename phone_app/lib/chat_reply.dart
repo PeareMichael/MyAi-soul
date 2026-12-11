@@ -5,7 +5,7 @@ String? greetingReply(String input) {
       .trim()
       .toLowerCase()
       .replaceAll(RegExp(r'[.!?,;:]+$'), '')
-      .replaceAll(RegExp(r'\\s+'), ' ');
+      .replaceAll(RegExp(r'\s+'), ' ');
   if (RegExp(r'^(hi|hello|hey|hiya|howdy)( there)?$').hasMatch(normalized) ||
       RegExp(r'^good (morning|afternoon|evening)$').hasMatch(normalized)) {
     return "Hello! It's good to hear from you. What would you like to talk about?";
@@ -14,7 +14,7 @@ String? greetingReply(String input) {
 }
 
 bool isGenericRefusal(String reply) {
-  final normalized = reply.trim().toLowerCase().replaceAll(RegExp(r'\\s+'), ' ');
+  final normalized = reply.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
   const refusalStarts = [
     "i can't provide an answer",
     'i cannot provide an answer',
