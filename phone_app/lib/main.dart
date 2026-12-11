@@ -612,7 +612,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       return Center(child: FilledButton(onPressed: () => setState(() => page = 1), child: const Text('Start chatting')));
     }
     return ListView(padding: const EdgeInsets.all(22), children: [
-      Text('GETTING TO KNOW YOU  ·  ' + (answered + 1).toString().padLeft(2, '0') + ' / ' + orientationQuestions.length.toString()', style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
+      Text('GETTING TO KNOW YOU  ·  ' + (answered + 1).toString().padLeft(2, '0') + ' / ' + orientationQuestions.length.toString(), style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
       const SizedBox(height: 14),
       LinearProgressIndicator(value: answered / orientationQuestions.length),
       const SizedBox(height: 30),
@@ -724,7 +724,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const SizedBox(height: 18),
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(profile))),
         const SizedBox(height: 12),
-        Text('Orientation: ' + answered.toString() + ' / ' + orientationQuestions.length.toString()'),
+        Text('Orientation: ' + answered.toString() + ' / ' + orientationQuestions.length.toString()),
         Text('Saved memories: ' + savedMemories.length.toString()),
         const SizedBox(height: 8),
         const Text('Language engine: SmolLM2 360M · llama.cpp · local CPU inference'),
