@@ -504,14 +504,16 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     if (legacyAnswers.isNotEmpty) {
       await store.setState('legacy_orientation_answers_preserved_0_0_1', jsonEncode(legacyAnswers));
       if (personalitySession.preliminaryAnswer != null) {
-        final migrated = legacyAnswers.asMap().entries.take(20).map((entry) {
+        final validLegacyRows = legacyAnswers.asMap().entries
+            .where((entry) =>
+                (entry.value['answer'] as String?)?.trim().isNotEmpty ?? false)
+            .take(20)
+            .toList();
+        final migrated = validLegacyRows.map((entry) {
           final index = entry.key;
           final row = entry.value;
           final question = (row['question'] as String?)?.trim();
-          final answer = (row['answer'] as String?)?.trim();
-          if (answer == null || answer.isEmpty) {
-            throw FormatException('A legacy orientation answer is empty.');
-          }
+          final answer = (row['answer'] as String).trim();
           return PersonalityAnswer(
             question: question == null || question.isEmpty
                 ? orientationQuestions[index]
@@ -525,8 +527,14 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         );
         await _recordDiagnostic(
           'orientation_migration',
-          'Migrated ${migrated.length} legacy orientation answers. MyAI will now ask the missing curiosity follow-ups in their original order.',
+          'Migrated ${migrated.length} valid legacy orientation answers. MyAI will now ask the missing curiosity follow-ups in their original order.',
         );
+        if (migrated.length != legacyAnswers.length && legacyAnswers.length <= 20) {
+          await _recordDiagnostic(
+            'orientation_migration_warning',
+            'Some legacy rows had empty answers and were not added to the active session; every original row remains preserved in the backup.',
+          );
+        }
         if (legacyAnswers.length > 20) {
           await _recordDiagnostic(
             'orientation_migration_warning',
