@@ -5,10 +5,12 @@ on:
     branches: ["beta/**", "development/**", "integration/**"]
     paths:
       - 'phone_app/**'
+      - 'personality_generator_0_0_1/**'
       - '.github/workflows/build-local-phone-beta.yml'
   pull_request:
     paths:
       - 'phone_app/**'
+      - 'personality_generator_0_0_1/**'
       - '.github/workflows/build-local-phone-beta.yml'
   workflow_dispatch:
 
