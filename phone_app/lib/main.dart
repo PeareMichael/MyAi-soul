@@ -614,9 +614,21 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         content: m['body'] as String,
       )).toList(),
     );
-    final relevantMemories = memories.take(8).map((m) =>
-      (m['topic'] as String) + ': ' + (m['body'] as String)
-    ).join('\n');
+    final brainMemories = memories.map((m) => BodyMemory(
+      id: m['id'] as int,
+      topic: m['topic'] as String,
+      content: m['body'] as String,
+      createdAt: DateTime.tryParse(m['created_at'] as String? ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+    )).toList();
+    final retrievalQuery = recent.reversed
+        .map((m) => m['body'] as String)
+        .join(' ');
+    final relevantMemories = brain.retrieve(
+      query: retrievalQuery,
+      memories: brainMemories,
+      limit: 8,
+    ).map((memory) => '${memory.topic}: ${memory.content}').join('\n');
     final evolutionPrompt = const PersonalityGeneratorBuilder().buildEvolutionPrompt(
       currentProfile: profile,
       experienceInterpretation: experiencePrompt,
