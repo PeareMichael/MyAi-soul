@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:io';
+import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -35,12 +36,18 @@ class LocalStore {
     final dir = await getApplicationDocumentsDirectory();
     db = await openDatabase(
       p.join(dir.path, 'myai_foundation_003.db'),
-      version: 1,
+      version: 2,
       onCreate: (d, version) async {
         await d.execute('CREATE TABLE answers (id INTEGER PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL)');
         await d.execute('CREATE TABLE memories (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
         await d.execute('CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
         await d.execute('CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+        await d.execute('CREATE TABLE diagnostics (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL)');
+      },
+      onUpgrade: (d, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await d.execute('CREATE TABLE diagnostics (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL)');
+        }
       },
     );
   }
@@ -56,6 +63,8 @@ class LocalStore {
   Future<void> addAnswer(int id, String question, String answer) => db.insert('answers', {'id': id, 'question': question, 'answer': answer});
   Future<void> addMemory(String topic, String body) => db.insert('memories', {'topic': topic, 'body': body, 'created_at': DateTime.now().toIso8601String()});
   Future<void> addMessage(String role, String body) => db.insert('messages', {'role': role, 'body': body, 'created_at': DateTime.now().toIso8601String()});
+  Future<void> addDiagnostic(String category, String detail) => db.insert('diagnostics', {'category': category, 'detail': detail, 'created_at': DateTime.now().toIso8601String()});
+  Future<List<Map<String, Object?>>> diagnostics({int limit = 60}) => db.query('diagnostics', orderBy: 'id DESC', limit: limit);
 }
 
 void main() => runApp(const MyAiApp());
@@ -107,6 +116,7 @@ class _FoundationHomeState extends State<FoundationHome> {
   int page = 0;
   int answered = 0;
   int userTurnCount = 0;
+  List<Map<String, Object?>> diagnosticEvents = [];
   String? error;
   String profile = 'Your personality will begin developing after orientation.';
   List<Map<String, Object?>> chatMessages = [];
@@ -140,6 +150,8 @@ class _FoundationHomeState extends State<FoundationHome> {
       modelPath = await file.exists() ? file.path : null;
       chatMessages = (await store.messages()).reversed.toList();
       savedMemories = await store.memories();
+      diagnosticEvents = await store.diagnostics();
+      await _recordDiagnostic('app', 'App opened; local database ready.');
       answered = a.length;
       userTurnCount = chatMessages.where((m) => m['role'] == 'user').length;
       if (savedProfile != null) profile = savedProfile;
@@ -153,8 +165,49 @@ class _FoundationHomeState extends State<FoundationHome> {
       }
       if (mounted) setState(() => ready = true);
     } catch (e) {
+      await _recordDiagnostic('startup_error', 'Startup failed (${e.runtimeType}).');
       if (mounted) setState(() { error = 'Could not start local storage: $e'; ready = true; });
     }
+  }
+
+  Future<void> _recordDiagnostic(String category, String detail) async {
+    try {
+      await store.addDiagnostic(category, detail);
+      diagnosticEvents = await store.diagnostics();
+      if (mounted) setState(() {});
+    } catch (_) {
+      // Diagnostics must never prevent the main app from working.
+    }
+  }
+
+  Future<String> _diagnosticReport() async {
+    final events = await store.diagnostics(limit: 40);
+    final answerRows = await store.answers();
+    final memoryRows = await store.memories();
+    final messageRows = await store.messages();
+    final lines = <String>[
+      'MyAI – The Foundation diagnostic report',
+      'App version: 0.3.2 beta',
+      'Platform: Android ${Platform.operatingSystemVersion}',
+      'Model: SmolLM2 360M (local llama.cpp)',
+      'Model loaded: $modelLoaded',
+      'Orientation answers saved: ${answerRows.length}/10',
+      'Memories saved: ${memoryRows.length}',
+      'Recent chat messages stored: ${messageRows.length}',
+      'Generated: ${DateTime.now().toIso8601String()}',
+      '',
+      'Recent diagnostic events (newest first):',
+      ...events.map((e) => '${e['created_at']} [${e['category']}] ${e['detail']}'),
+      '',
+      'Privacy: this report excludes chat text, orientation answers and memory contents.',
+    ];
+    return lines.join('\n');
+  }
+
+  Future<void> _copyDiagnosticReport() async {
+    final report = await _diagnosticReport();
+    await Clipboard.setData(ClipboardData(text: report));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Diagnostic report copied. Paste it into your chat with ChatGPT.')));
   }
 
   Future<void> _downloadModel() async {
@@ -185,7 +238,9 @@ class _FoundationHomeState extends State<FoundationHome> {
       await partial.rename(destination.path);
       modelPath = destination.path;
       await _loadModel();
+      await _recordDiagnostic('model_download', 'Model downloaded successfully (${received} bytes).');
     } catch (e) {
+      await _recordDiagnostic('model_download_error', 'Model download failed (${e.runtimeType}).');
       if (await partial.exists()) await partial.delete();
       if (mounted) setState(() => error = 'Model setup failed: $e');
     } finally {
@@ -200,7 +255,9 @@ class _FoundationHomeState extends State<FoundationHome> {
     try {
       await controller.loadModel(modelPath: modelPath!, threads: 2, contextSize: 1024, gpuLayers: 0);
       if (mounted) setState(() { loadingModel = false; modelLoaded = true; });
+      await _recordDiagnostic('model', 'Local model loaded successfully.');
     } catch (e) {
+      await _recordDiagnostic('model_load_error', 'Model load failed (${e.runtimeType}).');
       if (mounted) setState(() { loadingModel = false; modelLoaded = false; error = 'The model could not load on this phone: $e'; });
     }
   }
@@ -219,7 +276,10 @@ class _FoundationHomeState extends State<FoundationHome> {
       if (mounted) setState(() {});
     }
     final result = output.toString().trim();
-    if (result.isEmpty) throw Exception('The local model returned an empty response.');
+    if (result.isEmpty) {
+      await _recordDiagnostic('empty_model_reply', 'The local model returned an empty response.');
+      throw Exception('The local model returned an empty response.');
+    }
     return result;
   }
 
@@ -231,11 +291,13 @@ class _FoundationHomeState extends State<FoundationHome> {
       await store.addAnswer(answered, orientationQuestions[answered], text);
       answerController.clear();
       answered++;
+      await _recordDiagnostic('orientation', 'Orientation answer ${answered}/10 saved.');
       if (answered == orientationQuestions.length) {
         await _createStartingProfile();
         if (mounted) setState(() => page = 1);
       }
     } catch (e) {
+      await _recordDiagnostic('orientation_error', 'Could not save orientation answer (${e.runtimeType}).');
       if (mounted) setState(() => error = 'Could not save this answer: $e');
     } finally {
       if (mounted) setState(() => generating = false);
@@ -295,6 +357,7 @@ class _FoundationHomeState extends State<FoundationHome> {
         messages.add(ChatMessage(role: m['role'] as String, content: m['body'] as String));
       }
       final reply = greetingReply(text) ?? await _generateChatReply(messages);
+      await _recordDiagnostic('chat_success', 'Text chat reply generated successfully.');
       await store.addMessage('assistant', reply);
       if (mounted) setState(() => chatMessages.add({'role': 'assistant', 'body': reply}));
       userTurnCount++;
@@ -302,6 +365,7 @@ class _FoundationHomeState extends State<FoundationHome> {
         await _refreshPersonality();
       }
     } catch (e) {
+      await _recordDiagnostic('chat_error', 'Text chat failed (${e.runtimeType}).');
       if (mounted) setState(() => error = 'Local AI error: $e');
     } finally {
       if (mounted) setState(() => generating = false);
@@ -357,6 +421,7 @@ class _FoundationHomeState extends State<FoundationHome> {
           NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Chat'),
           NavigationDestination(icon: Icon(Icons.bookmark_border), label: 'Memory'),
           NavigationDestination(icon: Icon(Icons.psychology_outlined), label: 'Mind'),
+          NavigationDestination(icon: Icon(Icons.build_circle_outlined), label: 'Diagnostics'),
         ],
       ),
     );
@@ -369,7 +434,8 @@ class _FoundationHomeState extends State<FoundationHome> {
       case 0: return _orientationPage();
       case 1: return _chatPage();
       case 2: return _memoryPage();
-      default: return _profilePage();
+      case 3: return _profilePage();
+      default: return _diagnosticsPage();
     }
   }
 
@@ -456,6 +522,30 @@ class _FoundationHomeState extends State<FoundationHome> {
         FilledButton(onPressed: _saveMemory, child: const Text('Save memory')),
         const SizedBox(height: 18),
         for (final m in savedMemories) Card(child: ListTile(title: Text(m['topic'] as String), subtitle: Text(m['body'] as String))),
+      ]);
+
+  Widget _diagnosticsPage() => ListView(padding: const EdgeInsets.all(18), children: [
+        const Text('Diagnostics', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('MyAI records technical events on this phone to help identify problems during testing. It does not send anything automatically.'),
+        const SizedBox(height: 14),
+        Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Model loaded: ${modelLoaded ? 'Yes' : 'No'}'),
+          Text('Orientation: $answered / 10'),
+          Text('Saved diagnostic events: ${diagnosticEvents.length}'),
+          Text('Stored chat messages: ${chatMessages.length}'),
+          const SizedBox(height: 12),
+          FilledButton.icon(onPressed: _copyDiagnosticReport, icon: const Icon(Icons.copy), label: const Text('Copy diagnostic report')),
+        ]))),
+        const SizedBox(height: 12),
+        const Text('Recent events', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        if (diagnosticEvents.isEmpty) const Text('No events recorded yet.'),
+        for (final event in diagnosticEvents.take(40)) Card(child: ListTile(
+          dense: true,
+          title: Text('[${event['category']}] ${event['detail']}'),
+          subtitle: Text(event['created_at'] as String),
+        )),
       ]);
 
   Widget _profilePage() => ListView(padding: const EdgeInsets.all(22), children: [
