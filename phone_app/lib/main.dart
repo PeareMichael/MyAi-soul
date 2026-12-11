@@ -556,8 +556,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   Future<void> _createStartingProfile() async {
     final answers = await store.answers();
     final orientationPrompt = answers.map((a) => (a['question'] as String) + '\n' + (a['answer'] as String)).join('\n\n');
-    final curiosityText = curiosityExchange.map((item) => 'MyAI curiosity question: ' + item['question']! + '\\nUser answer: ' + item['answer']!).join('\\n\\n');
-    final prompt = 'Pre-orientation question (the user’s exact wording): ' + preOrientationQuestion + '\\nUser’s answer: ' + (preOrientationAnswer ?? '') + '\\n\\nTwenty-question orientation:\\n' + orientationPrompt + '\\n\\nMyAI’s own curiosity questions and the user’s answers:\\n' + curiosityText;
+    final curiosityText = curiosityExchange.map((item) => 'MyAI curiosity question: ' + item['question']! + '\nUser answer: ' + item['answer']!).join('\n\n');
+    final prompt = 'Pre-orientation question (the user’s exact wording): ' + preOrientationQuestion + '\nUser’s answer: ' + (preOrientationAnswer ?? '') + '\n\nTwenty-question orientation:\n' + orientationPrompt + '\n\nMyAI’s own curiosity questions and the user’s answers:\n' + curiosityText;
     final result = await _generate([
       ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read all twenty answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
       ChatMessage(role: 'user', content: prompt),
@@ -749,21 +749,29 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       ]);
 
   Widget _orientationPage() {
-    if (answered >= orientationQuestions.length) {
-      return Center(child: FilledButton(onPressed: () => setState(() => page = 1), child: const Text('Start chatting')));
-    }
+    final retryNeeded = answered > curiosityExchange.length && curiosityQuestion == null;
+    final showCuriosity = answeringCuriosity && curiosityQuestion != null;
+    final heading = showCuriosity
+        ? 'MYAI’S CURIOSITY  ·  ${(curiosityExchange.length + 1).toString().padLeft(2, '0')} / ${curiosityQuestionCount}'
+        : 'GETTING TO KNOW YOU  ·  ${(answered + 1).clamp(1, orientationQuestions.length).toString().padLeft(2, '0')} / ${orientationQuestions.length}';
+    final prompt = showCuriosity
+        ? curiosityQuestion!
+        : (answered < orientationQuestions.length ? orientationQuestions[answered] : 'MyAI is preparing its final thought…');
     return ListView(padding: const EdgeInsets.all(22), children: [
-      Text('GETTING TO KNOW YOU  ·  ' + (answered + 1).toString().padLeft(2, '0') + ' / ' + orientationQuestions.length.toString(), style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
+      Text(heading, style: const TextStyle(letterSpacing: 1.5, fontSize: 12, color: Colors.tealAccent)),
       const SizedBox(height: 14),
-      LinearProgressIndicator(value: answered / orientationQuestions.length),
+      LinearProgressIndicator(value: showCuriosity ? curiosityExchange.length / curiosityQuestionCount : answered / orientationQuestions.length),
       const SizedBox(height: 30),
-      Text(orientationQuestions[answered], style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
+      Text(prompt, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700)),
       const SizedBox(height: 12),
-      const Text('There are no right answers. Your responses form a starting point, not a finished personality.'),
+      Text(showCuriosity ? 'Something in your answer caught MyAI’s attention. It wants to explore that point with you.' : 'There are no right answers. Your responses form a starting point, not a finished personality.'),
       const SizedBox(height: 22),
       TextField(controller: answerController, minLines: 5, maxLines: 9, decoration: const InputDecoration(hintText: 'Take your time…')),
       const SizedBox(height: 16),
-      FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : answered == orientationQuestions.length - 1 ? 'Finish orientation' : 'Save answer')),
+      if (retryNeeded)
+        FilledButton(onPressed: generating ? null : _retryCuriosityQuestion, child: Text(generating ? 'Thinking…' : 'Retry MyAI’s follow-up'))
+      else
+        FilledButton(onPressed: generating ? null : (showCuriosity ? _submitCuriosityAnswer : _submitAnswer), child: Text(generating ? 'Working…' : showCuriosity ? 'Answer MyAI' : answered == orientationQuestions.length - 1 ? 'Continue' : 'Save answer')),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.orangeAccent)),
     ]);
   }
