@@ -1,82 +1,40 @@
-# MyAI – The Foundation | Soul 0.02 Beta
+# MyAI – The Foundation
 
-**Soul 0.02 replaces the demonstration responder with a real language-engine connection.** The phone-friendly web beta now uses Ollama by default or a local GGUF model. There are no simulated replies: if the engine is missing or offline, MyAI reports that clearly.
+**Canonical starting point: Android Foundation 0.3.6.** The approved 0.3.6 application is the project's new core baseline. Future work must extend it without changing its approved appearance unless the user explicitly authorizes a design change.
 
-## Start the language engine (recommended: Ollama)
+## Android app
 
-1. Install Ollama on the computer that will run MyAI: https://ollama.com/
-2. Download a model in the Ollama app or run:
+The native Flutter Android application is in `phone_app/`.
 
-```bash
-ollama pull llama3.2:3b
-```
+- Local language model: SmolLM2 360M Instruct, Q4_K_M GGUF.
+- The model is downloaded once to private app storage and runs locally through llama.cpp.
+- Twenty-question orientation creates a tentative starting personality profile.
+- Personality development continues during later conversations and is periodically refreshed using orientation answers, saved memories, and recent chat.
+- SQLite stores orientation answers, conversation, memories, profile state, and diagnostics locally.
+- Voice input and speech output use Android/device services.
+- The main chat screen keeps the Send and Speak controls simple.
+- Settings include Memories, Developing mind, Diagnostics, and About.
 
-3. Start the MyAI beta:
+The small local model is intended to make on-device operation more practical on modest Android hardware. Its response quality and speed are limited by its size and the phone's capabilities. The model weights are downloaded during first setup, so internet access is needed for that initial download; inference can then run locally.
 
-```bash
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -e ".[web,test]"
-python -m soul.webapp
-```
+## Build and installation
 
-Ollama is selected by default and is expected at `http://127.0.0.1:11434`. To use a different installed model, set `MYAI_OLLAMA_MODEL`. To use a different Ollama server, set `MYAI_OLLAMA_URL`.
+The GitHub Actions workflow is `.github/workflows/build-local-phone-beta.yml`. It resolves Flutter packages, runs Dart analysis and Flutter tests, generates Android project files, and builds a debug APK.
 
-## Alternative: run a GGUF model inside MyAI
+When a build is verified and published, the intended delivery is a direct APK asset in a GitHub Release so it can be opened in Firefox and installed on Android. The Actions artifact is retained as a secondary build record.
 
-Install the optional local backend and set the model path:
+**Release status:** 0.3.6 source corrections are committed, but a successful post-fix Android build and direct APK publication still need verification. Do not treat the APK as ready until the workflow and release asset have been checked.
 
-```bash
-pip install -e ".[web,local,test]"
-```
+## Version history and preservation
 
-Set `MYAI_PROVIDER=gguf` and `MYAI_MODEL_PATH` to the absolute path of a compatible GGUF instruction model before launching the app. The model weights are not bundled; hardware requirements depend on model size and quantization.
+Earlier work remains preserved in separate branches, including the 0.3 engine experiments, Android build, diagnostics, voice interface, Soul line, and 0.3.5 Foundation fallback. See `MILESTONES/0.3.6-FOUNDATION-CORE.md` for the consolidated lineage and requirements.
 
-## Open the phone beta
+- New starting point: `milestone/0.3.6-foundation-core`
+- Previous 0.3.5 fallback: `beta/0.3.5-full-foundation`
+- 0.3.6 development history: `beta/0.3.6-twenty-question-direct-apk`
 
-On the computer, open http://127.0.0.1:8000. To use Android on the same trusted Wi-Fi network, start MyAI with a LAN-bound host:
+Never overwrite an accepted version. Create a separate development branch, test each change, assign a new version to accepted milestones, and retain a working fallback.
 
-```bash
-MYAI_HOST=0.0.0.0 python -m soul.webapp
-```
+## Privacy
 
-On Windows PowerShell:
-
-```powershell
-$env:MYAI_HOST="0.0.0.0"
-python -m soul.webapp
-```
-
-Then open `http://COMPUTER-LAN-IP:8000` on Android and use the browser's **Add to Home Screen** option. This is an installable-style web app, not a native APK. Do not expose this development server to the public internet.
-
-## What 0.02 does
-
-- Real text generation for orientation-based personality formation and chat.
-- Ollama integration by default, plus direct local GGUF inference.
-- Saved memories and recent conversation supplied as context to the model.
-- No demo/fake response path. Missing or unreachable engines return a clear error.
-- Ten-question orientation, persistent profile, memories and chat UI.
-- Versioned separately from the preserved 0.01 checkpoint.
-
-## Privacy and security
-
-The Ollama and GGUF options run inference on the configured machine. No cloud model provider is called by this version. Keep the computer and its data directory private. The beta has no user login or remote authentication; only use it on a trusted private network. Do not publicly deploy it until authentication, HTTPS and access controls have been added.
-
-## Test
-
-```bash
-pip install -e ".[web,test]"
-pytest -q
-```
-
-## Version preservation
-
-Soul 0.0 and 0.01 remain separate checkpoints. This version is 0.02. Every accepted change gets a new sequential version and its own checkpoint; earlier versions are never overwritten.
-
-
-## Android phone build 0.3.6
-
-The Android beta source is in `phone_app/`. The GitHub Actions build runs Flutter analysis and tests, builds the debug APK, and publishes the APK as a direct GitHub Release asset. The Actions ZIP artifact remains as a secondary build record.
-
-Version 0.3.6 restores the full twenty-question orientation and keeps the prior 0.3.5 branch unchanged.
+Conversation, orientation answers, saved memories, profile state, and diagnostic events are stored locally by the Android app. Diagnostics are not automatically uploaded. The shareable diagnostic report is designed to exclude the content of conversations, orientation answers, and saved memories.
