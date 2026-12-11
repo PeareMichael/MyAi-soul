@@ -20,11 +20,26 @@ const modelUrl = 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/re
 const modelBytes = 271000000;
 
 const orientationQuestions = [
-  'What does kindness mean to you, and how should people treat one another?',
+  'How do you think people should treat themselves?',
+  'What does being kind to another person mean to you?',
+  'How should we treat someone whose life or opinions are very different from ours?',
+  'What can you do when you do not understand why someone acted a certain way?',
+  'What do you think matters when someone has been hurt by another person?',
   'What helps you decide whether someone can be trusted?',
+  'What does fairness mean when two people need different things?',
+  'How do you think people should respond when they make a mistake?',
+  'What makes a relationship between people healthy and worthwhile?',
+  'What do you think is most important for people to understand about one another?',
   'What makes you curious about the world, and what would you like to understand better?',
-  'When new evidence challenges what you believe, how should you respond?',
+  'When two explanations both seem possible, how would you decide what to believe?',
+  'How should someone respond when new evidence changes what they once believed?',
+  'What do you think makes a question worth asking?',
+  'How can someone balance being confident with staying open to being wrong?',
+  'What does it mean to listen carefully rather than simply wait to reply?',
+  'How should people handle disagreements when neither side has the whole picture?',
   'What kinds of experiences do you think help a person grow and change?',
+  'If you could keep exploring one big question throughout your development, what would it be?',
+  'What is one question you hope I will keep asking as I learn and develop?',
 ];
 
 class LocalStore {
@@ -216,11 +231,11 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final messageRows = await store.messages();
     final lines = <String>[
       'MyAI – The Foundation diagnostic report',
-      'App version: 0.3.4 beta',
+      'App version: 0.3.5 beta',
       'Platform: Android ${Platform.operatingSystemVersion}',
       'Model: SmolLM2 360M (local llama.cpp)',
       'Model loaded: $modelLoaded',
-      'Orientation answers saved: ${answerRows.length}/5',
+      'Orientation answers saved: ${answerRows.length}/20',
       'Memories saved: ${memoryRows.length}',
       'Recent chat messages stored: ${messageRows.length}',
       'Generated: ${DateTime.now().toIso8601String()}',
@@ -384,7 +399,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       await store.addAnswer(answered, orientationQuestions[answered], text);
       answerController.clear();
       answered++;
-      await _recordDiagnostic('orientation', 'Orientation answer ${answered}/5 saved.');
+      await _recordDiagnostic('orientation', 'Orientation answer ${answered}/20 saved.');
       if (answered == orientationQuestions.length) {
         await _createStartingProfile();
         if (mounted) setState(() => page = 1);
@@ -401,7 +416,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final answers = await store.answers();
     final prompt = answers.map((a) => (a['question'] as String) + '\n' + (a['answer'] as String)).join('\n\n');
     final result = await _generate([
-      ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read all five answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
+      ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read all twenty answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
       ChatMessage(role: 'user', content: prompt),
     ], maxTokens: 260);
     profile = result;
