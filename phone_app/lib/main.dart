@@ -509,9 +509,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
                 (entry.value['answer'] as String?)?.trim().isNotEmpty ?? false)
             .take(20)
             .toList();
-        final migrated = validLegacyRows.map((entry) {
-          final index = entry.key;
-          final row = entry.value;
+        final migrated = validLegacyRows.asMap().entries.map((migratedEntry) {
+          final index = migratedEntry.key;
+          final row = migratedEntry.value.value;
           final question = (row['question'] as String?)?.trim();
           final answer = (row['answer'] as String).trim();
           return PersonalityAnswer(
