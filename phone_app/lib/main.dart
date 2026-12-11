@@ -2,6 +2,8 @@
 
 import 'dart:io';
 import 'package:flutter/services.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:flutter_tts/flutter_tts.dart';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -101,6 +103,8 @@ class FoundationHome extends StatefulWidget {
 class _FoundationHomeState extends State<FoundationHome> {
   final store = LocalStore();
   final controller = LlamaController();
+  final stt.SpeechToText speech = stt.SpeechToText();
+  final FlutterTts tts = FlutterTts();
   final answerController = TextEditingController();
   final chatController = TextEditingController();
   final memoryController = TextEditingController();
@@ -112,6 +116,10 @@ class _FoundationHomeState extends State<FoundationHome> {
   bool loadingModel = false;
   bool generating = false;
   bool modelLoaded = false;
+  bool settingsOpen = false;
+  bool voiceMode = false;
+  bool listening = false;
+  bool speechAvailable = false;
   double downloadProgress = 0;
   int page = 0;
   int answered = 0;
@@ -136,6 +144,8 @@ class _FoundationHomeState extends State<FoundationHome> {
     memoryController.dispose();
     topicController.dispose();
     scrollController.dispose();
+    speech.stop();
+    tts.stop();
     controller.dispose();
     super.dispose();
   }
@@ -154,6 +164,8 @@ class _FoundationHomeState extends State<FoundationHome> {
       await _recordDiagnostic('app', 'App opened; local database ready.');
       answered = a.length;
       userTurnCount = chatMessages.where((m) => m['role'] == 'user').length;
+      await tts.setLanguage('en-GB');
+      await tts.awaitSpeakCompletion(true);
       if (savedProfile != null) profile = savedProfile;
       if (modelPath != null) {
         await _loadModel();
@@ -208,6 +220,61 @@ class _FoundationHomeState extends State<FoundationHome> {
     final report = await _diagnosticReport();
     await Clipboard.setData(ClipboardData(text: report));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Diagnostic report copied. Paste it into your chat with ChatGPT.')));
+  }
+
+  Future<void> _toggleVoice() async {
+    if (listening) {
+      await speech.stop();
+      if (mounted) setState(() { listening = false; voiceMode = false; });
+      await _recordDiagnostic('voice', 'Voice input stopped by user.');
+      return;
+    }
+    try {
+      speechAvailable = await speech.initialize(
+        onStatus: (status) {
+          if (status == 'notListening' || status == 'done') {
+            if (mounted) setState(() => listening = false);
+          }
+        },
+        onError: (failure) {
+          _recordDiagnostic('speech_error', 'Speech recognition error: ${failure.errorMsg}.');
+          if (mounted) setState(() { listening = false; voiceMode = false; error = 'Voice input error: ${failure.errorMsg}'; });
+        },
+      );
+      if (!speechAvailable) {
+        await _recordDiagnostic('speech_unavailable', 'Android speech recognition is unavailable.');
+        if (mounted) setState(() => error = 'Speech recognition is not available on this phone.');
+        return;
+      }
+      if (mounted) setState(() { voiceMode = true; listening = true; error = null; });
+      await speech.listen(
+        localeId: 'en_GB',
+        listenFor: const Duration(seconds: 45),
+        pauseFor: const Duration(seconds: 3),
+        onResult: (result) {
+          if (result.finalResult && result.recognizedWords.trim().isNotEmpty) {
+            chatController.text = result.recognizedWords.trim();
+            if (mounted) setState(() => listening = false);
+            speech.stop();
+            _sendMessage();
+          }
+        },
+      );
+      await _recordDiagnostic('voice', 'Voice input started.');
+    } catch (e) {
+      await _recordDiagnostic('speech_error', 'Could not start voice input (${e.runtimeType}).');
+      if (mounted) setState(() { listening = false; voiceMode = false; error = 'Could not start the microphone: $e'; });
+    }
+  }
+
+  Future<void> _speakReply(String reply) async {
+    try {
+      await tts.stop();
+      await tts.speak(reply);
+      await _recordDiagnostic('voice_reply', 'Text-to-speech reply completed.');
+    } catch (e) {
+      await _recordDiagnostic('tts_error', 'Text-to-speech failed (${e.runtimeType}).');
+    }
   }
 
   Future<void> _downloadModel() async {
@@ -360,6 +427,7 @@ class _FoundationHomeState extends State<FoundationHome> {
       await _recordDiagnostic('chat_success', 'Text chat reply generated successfully.');
       await store.addMessage('assistant', reply);
       if (mounted) setState(() => chatMessages.add({'role': 'assistant', 'body': reply}));
+      if (voiceMode) await _speakReply(reply);
       userTurnCount++;
       if (userTurnCount > 0 && userTurnCount % 5 == 0) {
         await _refreshPersonality();
@@ -408,35 +476,48 @@ class _FoundationHomeState extends State<FoundationHome> {
       appBar: AppBar(
         title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('MyAI', style: TextStyle(fontWeight: FontWeight.bold)),
-          Text('THE FOUNDATION · ON-DEVICE', style: TextStyle(fontSize: 10, letterSpacing: 1.4)),
+          Text('THE FOUNDATION', style: TextStyle(fontSize: 10, letterSpacing: 1.4)),
         ]),
-        actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: Text(modelLoaded ? 'LOCAL' : 'SETUP', style: const TextStyle(fontSize: 11, letterSpacing: 1.2))))],
-      ),
-      body: _body(),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: page,
-        onDestinationSelected: (i) => setState(() => page = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Chat'),
-          NavigationDestination(icon: Icon(Icons.bookmark_border), label: 'Memory'),
-          NavigationDestination(icon: Icon(Icons.psychology_outlined), label: 'Mind'),
-          NavigationDestination(icon: Icon(Icons.build_circle_outlined), label: 'Diagnostics'),
+        actions: [
+          IconButton(
+            tooltip: settingsOpen ? 'Close settings' : 'Settings',
+            onPressed: () => setState(() => settingsOpen = !settingsOpen),
+            icon: Icon(settingsOpen ? Icons.close : Icons.settings_outlined),
+          ),
         ],
       ),
+      body: _body(),
     );
   }
 
   Widget _body() {
     if (!modelLoaded || loadingModel || downloading) return _setupPage();
-    if (error != null && page == 0) return _setupPage();
-    switch (page) {
-      case 0: return _orientationPage();
-      case 1: return _chatPage();
-      case 2: return _memoryPage();
-      case 3: return _profilePage();
-      default: return _diagnosticsPage();
-    }
+    if (answered < orientationQuestions.length) return _orientationPage();
+    if (settingsOpen) return _settingsPage();
+    return _chatPage();
+  }
+
+  Widget _settingsPage() {
+    if (page == 2) return _memoryPage();
+    if (page == 3) return _profilePage();
+    if (page == 4) return _diagnosticsPage();
+    return ListView(padding: const EdgeInsets.all(18), children: [
+      const Text('Settings', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      const Text('Everything else, kept out of your way while you talk to MyAI.'),
+      const SizedBox(height: 14),
+      Card(child: Column(children: [
+        ListTile(leading: const Icon(Icons.bookmark_outline), title: const Text('Memories'), subtitle: const Text('Information you have chosen to save'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 2)),
+        const Divider(height: 1),
+        ListTile(leading: const Icon(Icons.psychology_outlined), title: const Text('Developing mind'), subtitle: const Text('MyAI’s evolving personality foundation'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 3)),
+        const Divider(height: 1),
+        ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
+        const Divider(height: 1),
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI – The Foundation · Beta 0.3.3')),
+      ])),
+      const SizedBox(height: 12),
+      const Text('Voice conversation uses your phone’s speech recognition and built-in text-to-speech services. Microphone permission is requested when you first tap Speak.', style: TextStyle(color: Colors.white70)),
+    ]);
   }
 
   Widget _setupPage() => ListView(padding: const EdgeInsets.all(22), children: [
@@ -504,10 +585,18 @@ class _FoundationHomeState extends State<FoundationHome> {
           },
         )),
         if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.orangeAccent))),
-        SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 10), child: Row(children: [
-          Expanded(child: TextField(controller: chatController, minLines: 1, maxLines: 4, decoration: const InputDecoration(hintText: 'Talk to MyAI…'))),
-          const SizedBox(width: 8),
-          IconButton.filled(onPressed: generating ? null : _sendMessage, icon: const Icon(Icons.arrow_upward)),
+        SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 10), child: Column(children: [
+          Row(children: [
+            Expanded(child: TextField(controller: chatController, minLines: 1, maxLines: 3, textInputAction: TextInputAction.send, onSubmitted: (_) => _sendMessage(), decoration: const InputDecoration(hintText: 'Send a message…'))),
+            const SizedBox(width: 8),
+            IconButton.filled(onPressed: generating ? null : _sendMessage, tooltip: 'Send message', icon: const Icon(Icons.send)),
+          ]),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
+            onPressed: generating ? null : _toggleVoice,
+            icon: Icon(listening ? Icons.mic : Icons.mic_none),
+            label: Text(listening ? 'Listening… tap to stop' : voiceMode ? 'Voice conversation on · tap to stop' : 'Speak to MyAI'),
+          )),
         ]))),
       ]);
 
