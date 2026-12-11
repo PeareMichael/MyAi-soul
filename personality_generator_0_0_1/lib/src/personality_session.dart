@@ -217,7 +217,6 @@ Earlier curiosity questions to avoid repeating:
     }
     if (orientationAnswers.length > 20 ||
         curiosityExchanges.length > 20 ||
-        curiosityExchanges.length > orientationAnswers.length ||
         curiosityExchanges.length > orientationAnswers.length) {
       throw ArgumentError('Invalid orientation session progress.');
     }
