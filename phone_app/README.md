@@ -22,7 +22,7 @@ Orientation answers, memories, personality profile and chat history are stored i
 
 ## Personality development
 
-The ten open-ended orientation answers create a tentative starting profile. The profile is refreshed every five user messages using orientation answers, recent conversations, saved memories and the previous profile. It remains revisable rather than fixed.
+The twenty open-ended orientation answers create a tentative starting profile. Existing answers from earlier betas are retained and orientation continues from the next unanswered question. The profile is refreshed every five user messages using orientation answers, recent conversations, saved memories and the previous profile. It remains revisable rather than fixed.
 
 ## Build
 
@@ -60,3 +60,8 @@ This build is generated from the final 0.3.1 beta commit.
 - Microphone permission is requested by Android when Speak is first used. Speech input is not activated until the user taps Speak.
 - Voice start/stop, recognition failures and speech output failures are logged locally as diagnostics. Speech transcripts and conversation text are not included in the diagnostic report.
 - Settings contains Memories, Developing mind and Diagnostics.
+
+
+## Orientation continuity
+
+The orientation contains twenty questions. When updating from an earlier beta with ten saved answers, the app retains those answers and continues at question eleven rather than repeating them. The profile is rebuilt after all twenty answers have been completed.
