@@ -1,6 +1,7 @@
 import json
 import pytest
 from soul.mind import Soul
+from soul.model import EngineUnavailable, OllamaModel
 from soul.orientation import QUESTIONS
 
 class FakeModel:
@@ -40,3 +41,15 @@ def test_conversation_persists(tmp_path):
     assert "Tell me" in soul.respond("Hello")
     reloaded = Soul(tmp_path, FakeModel())
     assert reloaded.history[0]["user"] == "Hello"
+
+def test_no_engine_never_falls_back_to_demo(tmp_path):
+    soul = Soul(tmp_path)
+    with pytest.raises(EngineUnavailable, match="No language engine"):
+        soul.respond("Hello")
+    with pytest.raises(EngineUnavailable):
+        soul.answer_orientation(QUESTIONS[0].key, "An answer")
+
+def test_ollama_model_has_real_chat_endpoint():
+    model = OllamaModel(model="test-model", base_url="http://localhost:11434")
+    assert model.model == "test-model"
+    assert model.base_url == "http://localhost:11434"

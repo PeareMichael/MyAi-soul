@@ -1,50 +1,75 @@
-# MyAI – The Foundation | Soul 0.0
+# MyAI – The Foundation | Soul 0.02 Beta
 
-**Soul 0.0 is the standalone mind core.** It deliberately has no Android interface, face, voice, or body. Those belong to later layers and must not be mixed into this repository's first milestone.
+**Soul 0.02 replaces the demonstration responder with a real language-engine connection.** The phone-friendly web beta now uses Ollama by default or a local GGUF model. There are no simulated replies: if the engine is missing or offline, MyAI reports that clearly.
 
-This first implementation provides:
-- A language-model adapter (local GGUF through optional `llama-cpp-python`).
-- A 10-question open-ended orientation.
-- An orientation-derived personality foundation, stored separately from memories.
-- Persistent, source-preserving memories and conversation history.
-- A conversation pipeline that retrieves relevant memories and uses the personality profile.
-- A deterministic fallback so the project can be run and tested before a model is installed.
+## Start the language engine (recommended: Ollama)
 
-## Quick start
+1. Install Ollama on the computer that will run MyAI: https://ollama.com/
+2. Download a model in the Ollama app or run:
 
-Requires Python 3.10+.
+```bash
+ollama pull llama3.2:3b
+```
+
+3. Start the MyAI beta:
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
-pip install -e .
-python -m soul
+pip install -e ".[web,test]"
+python -m soul.webapp
 ```
 
-To enable a local GGUF model:
+Ollama is selected by default and is expected at `http://127.0.0.1:11434`. To use a different installed model, set `MYAI_OLLAMA_MODEL`. To use a different Ollama server, set `MYAI_OLLAMA_URL`.
+
+## Alternative: run a GGUF model inside MyAI
+
+Install the optional local backend and set the model path:
 
 ```bash
-pip install -e ".[local]"
-python -m soul --model /absolute/path/to/model.gguf
+pip install -e ".[web,local,test]"
 ```
 
-The model is loaded locally. No API key, paid API, or cloud inference is used. The GGUF model is not bundled in this repository.
+Set `MYAI_PROVIDER=gguf` and `MYAI_MODEL_PATH` to the absolute path of a compatible GGUF instruction model before launching the app. The model weights are not bundled; hardware requirements depend on model size and quantization.
 
-## Data and privacy
+## Open the phone beta
 
-By default, Soul writes its JSON state to `~/.myai-soul/`. Override this with `--data-dir`. Keep this directory private; it contains personal orientation answers, memories, and conversations.
+On the computer, open http://127.0.0.1:8000. To use Android on the same trusted Wi-Fi network, start MyAI with a LAN-bound host:
 
-## Current milestone and honest limits
+```bash
+MYAI_HOST=0.0.0.0 python -m soul.webapp
+```
 
-This is a working **core prototype**, not a finished autonomous mind and not proof of consciousness. The fallback engine is for wiring and tests only; meaningful open-ended conversation requires a compatible local instruction model. Model performance depends on the machine and selected GGUF. Orientation profile generation is model-assisted and should be reviewed as an interpretation, never treated as an objective diagnosis.
+On Windows PowerShell:
 
-## Project structure
+```powershell
+$env:MYAI_HOST="0.0.0.0"
+python -m soul.webapp
+```
 
-- `soul/`: runnable core package.
-- `tests/`: automated tests.
-- `docs/ARCHITECTURE.md`: system boundaries and next milestones.
+Then open `http://COMPUTER-LAN-IP:8000` on Android and use the browser's **Add to Home Screen** option. This is an installable-style web app, not a native APK. Do not expose this development server to the public internet.
+
+## What 0.02 does
+
+- Real text generation for orientation-based personality formation and chat.
+- Ollama integration by default, plus direct local GGUF inference.
+- Saved memories and recent conversation supplied as context to the model.
+- No demo/fake response path. Missing or unreachable engines return a clear error.
+- Ten-question orientation, persistent profile, memories and chat UI.
+- Versioned separately from the preserved 0.01 checkpoint.
+
+## Privacy and security
+
+The Ollama and GGUF options run inference on the configured machine. No cloud model provider is called by this version. Keep the computer and its data directory private. The beta has no user login or remote authentication; only use it on a trusted private network. Do not publicly deploy it until authentication, HTTPS and access controls have been added.
+
+## Test
+
+```bash
+pip install -e ".[web,test]"
+pytest -q
+```
 
 ## Version preservation
 
-Every significant milestone gets a new version/tag and an archived release. Do not overwrite previous releases. Soul 0.0 is the first standalone core milestone.
+Soul 0.0 and 0.01 remain separate checkpoints. This version is 0.02. Every accepted change gets a new sequential version and its own checkpoint; earlier versions are never overwritten.
