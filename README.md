@@ -1,75 +1,65 @@
-# MyAI – The Foundation | Soul 0.02 Beta
+# MyAI – The Foundation | Soul 0.03 Free Phone Beta
 
-**Soul 0.02 replaces the demonstration responder with a real language-engine connection.** The phone-friendly web beta now uses Ollama by default or a local GGUF model. There are no simulated replies: if the engine is missing or offline, MyAI reports that clearly.
+0.03 moves the phone interface and Soul API to Cloudflare Workers. The Android phone opens the installed-style web app; the Worker calls a real hosted open-weight model and stores orientation, profile, memories and conversation in Cloudflare D1.
 
-## Start the language engine (recommended: Ollama)
+## Strict free-only design
+- Uses Cloudflare Workers Free + Workers AI free daily allocation + D1 Free.
+- Uses Google Gemma 4 26B A4B (@cf/google/gemma-4-26b-a4b-it), which is not among the models listed as requiring a paid Workers plan.
+- Cloudflare currently includes 10,000 Workers AI Neurons per day at no charge. On the Workers Free plan, requests stop when the free allowance is exhausted. Do not upgrade to Workers Paid, add prepaid credits, or enable any paid fallback.
+- No OpenAI API, paid inference provider, paid hosting, or automatic paid fallback.
+- Free quotas and provider terms can change; the service may be unavailable after daily limits are reached.
 
-1. Install Ollama on the computer that will run MyAI: https://ollama.com/
-2. Download a model in the Ollama app or run:
+Official pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
+Official model: https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/
+Workers Free plan: https://developers.cloudflare.com/workers/platform/pricing/
 
-```bash
-ollama pull llama3.2:3b
-```
+## One-time setup
+A Cloudflare account is required. Keep it on the Workers Free plan. No paid plan or prepaid AI credits are needed for the selected model's free allocation.
 
-3. Start the MyAI beta:
-
-```bash
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -e ".[web,test]"
-python -m soul.webapp
-```
-
-Ollama is selected by default and is expected at `http://127.0.0.1:11434`. To use a different installed model, set `MYAI_OLLAMA_MODEL`. To use a different Ollama server, set `MYAI_OLLAMA_URL`.
-
-## Alternative: run a GGUF model inside MyAI
-
-Install the optional local backend and set the model path:
+1. Sign in to Cloudflare and open Workers & Pages.
+2. Create a D1 database named myai-foundation.
+3. Copy its database ID into wrangler.toml, replacing REPLACE_WITH_D1_DATABASE_ID.
+4. From a terminal with Wrangler installed and this repository checked out, run:
 
 ```bash
-pip install -e ".[web,local,test]"
+npm install --save-dev wrangler
+npx wrangler login
+npx wrangler d1 execute myai-foundation --remote --file=worker/schema.sql
+npx wrangler secret put MYAI_ACCESS_CODE
+npx wrangler deploy
 ```
 
-Set `MYAI_PROVIDER=gguf` and `MYAI_MODEL_PATH` to the absolute path of a compatible GGUF instruction model before launching the app. The model weights are not bundled; hardware requirements depend on model size and quantization.
+Choose a strong private access code when prompted. The secret is stored as a Worker secret and is never included in the app files. The app asks for it on first use and keeps a seven-day signed session on that browser.
 
-## Open the phone beta
+If using Cloudflare's GitHub-connected Workers Builds instead of a terminal, configure the Worker with this repository, set the build/deploy command to npx wrangler deploy, and add the D1 database and secret in the Worker settings before exposing the URL. Do not publish the app before setting the access-code secret.
 
-On the computer, open http://127.0.0.1:8000. To use Android on the same trusted Wi-Fi network, start MyAI with a LAN-bound host:
+## Open MyAI on Android
+After deployment, open the Worker URL (shown by Cloudflare after deployment) in Chrome or Firefox on your phone. Enter your private access code. Use the browser menu's Add to Home screen option to install the PWA.
 
-```bash
-MYAI_HOST=0.0.0.0 python -m soul.webapp
-```
+The phone needs an internet connection. The language model runs on Cloudflare, not on the phone. This is a phone-accessible PWA, not a native APK.
 
-On Windows PowerShell:
+## What 0.03 implements
+- Real hosted Gemma 4 inference through Workers AI; no simulated responses.
+- Ten-question orientation and generated starting personality profile.
+- Persistent profile, memories and conversation in D1.
+- Relevant-memory retrieval and recent chat context.
+- Private access-code login with signed, expiring sessions.
+- Worker-hosted static phone interface and API.
+- No paid provider fallback. If the free quota or service is unavailable, MyAI returns an error rather than switching to a paid service.
 
-```powershell
-$env:MYAI_HOST="0.0.0.0"
-python -m soul.webapp
-```
+## Important limits and privacy
+This is a single-user beta, not a multi-user product. Use a unique access code, keep it private, and do not share the Worker URL as a public invitation. Cloudflare processes requests and stores the data in your account's D1 database. Review Cloudflare's terms and privacy information before adding sensitive information.
 
-Then open `http://COMPUTER-LAN-IP:8000` on Android and use the browser's **Add to Home Screen** option. This is an installable-style web app, not a native APK. Do not expose this development server to the public internet.
+The daily AI free allocation is shared at account level with other Workers AI usage and resets at 00:00 UTC. When exhausted, AI calls stop until reset. Keep the account on Workers Free; upgrading to Workers Paid can introduce charges.
 
-## What 0.02 does
-
-- Real text generation for orientation-based personality formation and chat.
-- Ollama integration by default, plus direct local GGUF inference.
-- Saved memories and recent conversation supplied as context to the model.
-- No demo/fake response path. Missing or unreachable engines return a clear error.
-- Ten-question orientation, persistent profile, memories and chat UI.
-- Versioned separately from the preserved 0.01 checkpoint.
-
-## Privacy and security
-
-The Ollama and GGUF options run inference on the configured machine. No cloud model provider is called by this version. Keep the computer and its data directory private. The beta has no user login or remote authentication; only use it on a trusted private network. Do not publicly deploy it until authentication, HTTPS and access controls have been added.
-
-## Test
-
-```bash
-pip install -e ".[web,test]"
-pytest -q
-```
+## Tests and acceptance
+The existing Python 0.02 test suite does not exercise the deployed Worker, Cloudflare AI binding, D1 or Android browser. 0.03 must not be marked fully tested until the Worker is deployed on the free plan and the following are checked on a real phone:
+- Login rejects an incorrect access code.
+- Orientation accepts ten answers and creates the starting profile.
+- Chat returns a real Gemma response.
+- Memories and conversation persist after refresh.
+- Requests fail safely when the AI quota is exhausted.
+- No billing method, paid plan, paid credits or paid fallback is enabled.
 
 ## Version preservation
-
-Soul 0.0 and 0.01 remain separate checkpoints. This version is 0.02. Every accepted change gets a new sequential version and its own checkpoint; earlier versions are never overwritten.
+Soul 0.0, 0.01 and 0.02 remain preserved. This is a separate 0.03 development branch and will receive its own checkpoint only after tests pass. Earlier versions must never be overwritten.
