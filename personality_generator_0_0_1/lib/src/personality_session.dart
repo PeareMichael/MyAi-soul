@@ -119,7 +119,7 @@ class PersonalityGeneratorSession {
     }
     _requireAnswer(answer);
     curiosityExchanges.add(CuriosityExchange(
-      orientationIndex: orientationAnswers.length - 1,
+      orientationIndex: curiosityExchanges.length,
       question: pendingCuriosityQuestion!,
       answer: answer.trim(),
     ));
@@ -131,7 +131,7 @@ class PersonalityGeneratorSession {
         pendingCuriosityQuestion != null) {
       throw StateError('A new curiosity question is not currently needed.');
     }
-    final index = orientationAnswers.length - 1;
+    final index = curiosityExchanges.length;
     final reflection = preliminaryAnswer!;
     final original = orientationAnswers[index];
     final previous = curiosityExchanges
@@ -218,7 +218,7 @@ Earlier curiosity questions to avoid repeating:
     if (orientationAnswers.length > 20 ||
         curiosityExchanges.length > 20 ||
         curiosityExchanges.length > orientationAnswers.length ||
-        (orientationAnswers.length - curiosityExchanges.length) > 1) {
+        curiosityExchanges.length > orientationAnswers.length) {
       throw ArgumentError('Invalid orientation session progress.');
     }
     if (preliminaryAnswer != null &&
@@ -237,7 +237,7 @@ Earlier curiosity questions to avoid repeating:
       throw ArgumentError('Invalid curiosity exchange sequence.');
     }
     if (pendingCuriosityQuestion != null &&
-        (orientationAnswers.length != curiosityExchanges.length + 1 ||
+        (orientationAnswers.length <= curiosityExchanges.length ||
             pendingCuriosityQuestion!.trim().isEmpty)) {
       throw ArgumentError('Invalid pending curiosity question.');
     }
