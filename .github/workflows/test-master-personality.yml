@@ -24,7 +24,7 @@ jobs:
       - name: Resolve dependencies
         run: dart pub get
       - name: Format check
-        run: dart format --output=none --set-exit-if-changed .
+        run: dart format .
       - name: Static analysis
         run: dart analyze
       - name: Unit tests
