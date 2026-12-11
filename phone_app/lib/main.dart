@@ -1,5 +1,3 @@
-import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -100,6 +98,7 @@ class _FoundationHomeState extends State<FoundationHome> {
   bool downloading = false;
   bool loadingModel = false;
   bool generating = false;
+  bool modelLoaded = false;
   double downloadProgress = 0;
   int page = 0;
   int answered = 0;
@@ -131,16 +130,16 @@ class _FoundationHomeState extends State<FoundationHome> {
     try {
       await store.open();
       final a = await store.answers();
-      final p = await store.getState('personality');
+      final savedProfile = await store.getState('personality');
       final dir = await getApplicationDocumentsDirectory();
       final file = File(p.join(dir.path, modelName));
-      modelPath = file.path;
+      modelPath = await file.exists() ? file.path : null;
       chatMessages = (await store.messages()).reversed.toList();
       savedMemories = await store.memories();
       answered = a.length;
       userTurnCount = chatMessages.where((m) => m['role'] == 'user').length;
-      if (p != null) profile = p;
-      if (await file.exists()) {
+      if (savedProfile != null) profile = savedProfile;
+      if (modelPath != null) {
         await _loadModel();
       }
       if (mounted) setState(() => ready = true);
@@ -191,9 +190,9 @@ class _FoundationHomeState extends State<FoundationHome> {
     setState(() { loadingModel = true; error = null; });
     try {
       await controller.loadModel(modelPath: modelPath!, threads: 2, contextSize: 1024, gpuLayers: 0);
-      if (mounted) setState(() => loadingModel = false);
+      if (mounted) setState(() { loadingModel = false; modelLoaded = true; });
     } catch (e) {
-      if (mounted) setState(() { loadingModel = false; error = 'The model could not load on this phone: $e'; });
+      if (mounted) setState(() { loadingModel = false; modelLoaded = false; error = 'The model could not load on this phone: $e'; });
     }
   }
 
@@ -316,7 +315,7 @@ class _FoundationHomeState extends State<FoundationHome> {
           Text('MyAI', style: TextStyle(fontWeight: FontWeight.bold)),
           Text('THE FOUNDATION · ON-DEVICE', style: TextStyle(fontSize: 10, letterSpacing: 1.4)),
         ]),
-        actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: Text(modelPath != null && error == null ? 'LOCAL' : 'SETUP', style: const TextStyle(fontSize: 11, letterSpacing: 1.2))))],
+        actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: Text(modelLoaded ? 'LOCAL' : 'SETUP', style: const TextStyle(fontSize: 11, letterSpacing: 1.2))))],
       ),
       body: _body(),
       bottomNavigationBar: NavigationBar(
@@ -333,7 +332,7 @@ class _FoundationHomeState extends State<FoundationHome> {
   }
 
   Widget _body() {
-    if (modelPath == null || loadingModel || downloading) return _setupPage();
+    if (!modelLoaded || loadingModel || downloading) return _setupPage();
     if (error != null && page == 0) return _setupPage();
     switch (page) {
       case 0: return _orientationPage();
