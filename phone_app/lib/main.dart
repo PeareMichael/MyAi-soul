@@ -121,7 +121,7 @@ class FoundationHome extends StatefulWidget {
 class _FoundationHomeState extends State<FoundationHome> with SingleTickerProviderStateMixin {
   final store = LocalStore();
   final brain = const FoundationBrainCore();
-  MasterPersonalitySession personalitySession = MasterPersonalitySession();
+  PersonalityGeneratorSession personalitySession = PersonalityGeneratorSession();
   final controller = LlamaController();
   final stt.SpeechToText speech = stt.SpeechToText();
   final FlutterTts tts = FlutterTts();
@@ -450,10 +450,10 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   Future<void> _restorePersonalitySession(List<Map<String, Object?>> legacyAnswers) async {
     final saved = await store.getState('personality_session_0_0_1') ?? await store.getState('personality_session_0_0_0');
     if (saved != null) {
-      personalitySession = MasterPersonalitySession.fromJson(Map<String, Object?>.from(jsonDecode(saved) as Map));
+      personalitySession = PersonalityGeneratorSession.fromJson(Map<String, Object?>.from(jsonDecode(saved) as Map));
       return;
     }
-    personalitySession = MasterPersonalitySession();
+    personalitySession = PersonalityGeneratorSession();
     final reflection = await store.getState('pre_orientation_reflection');
     if (reflection != null && reflection.trim().isNotEmpty) {
       personalitySession.preliminaryAnswer = PersonalityAnswer(question: preOrientationQuestion, answer: reflection);
@@ -523,7 +523,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final source = personalitySession.buildSource(createdAt: DateTime.now());
     await store.setState('personality_source_data_0_0_1', jsonEncode(source.toJson()));
     await store.setState('personality_generator_version', '0.0.1');
-    final prompt = const MasterPersonalityBuilder().buildInitialCorePrompt(source);
+    final prompt = const PersonalityGeneratorBuilder().buildInitialCorePrompt(source);
     final result = await _generate([
       ChatMessage(role: 'system', content: 'Create the tentative, revisable starting personality core from the complete immutable master source. Respect every instruction in the source-building prompt.'),
       ChatMessage(role: 'user', content: prompt),
