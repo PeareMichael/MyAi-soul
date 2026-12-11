@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myai_foundation/brain/foundation_brain_core.dart';
 import 'package:myai_foundation/shared/module_data.dart';
-import 'package:myai_master_personality/myai_master_personality.dart';
+import 'package:myai_personality_generator/myai_personality_generator.dart';
 
 void main() {
-  group('Master Personality 0.0.0 integration', () {
+  group('Personality Generator 0.0.1 integration', () {
     test('requires and preserves the full 41-answer source', () {
-      final session = MasterPersonalitySession();
+      final session = PersonalityGeneratorSession();
       session.submitPreliminaryAnswer('I hope we can explore ideas together.');
       for (var i = 0; i < 20; i++) {
         session.submitOrientationAnswer('Orientation answer $i');
@@ -21,15 +21,15 @@ void main() {
       expect(source.allQuestionAnswers, hasLength(41));
       expect(source.curiosity.first.orientationIndex, 0);
       expect(source.curiosity.last.orientationIndex, 19);
-      expect(const MasterPersonalityBuilder().buildInitialCorePrompt(source), contains('complete source record below'));
+      expect(const PersonalityGeneratorBuilder().buildInitialCorePrompt(source), contains('complete source record below'));
     });
 
     test('session can resume with a pending curiosity question', () {
-      final session = MasterPersonalitySession();
+      final session = PersonalityGeneratorSession();
       session.submitPreliminaryAnswer('Starting reflection');
       session.submitOrientationAnswer('An orientation answer');
       session.setPendingCuriosityQuestion('What would you like to explore?');
-      final restored = MasterPersonalitySession.fromJson(session.toJson());
+      final restored = PersonalityGeneratorSession.fromJson(session.toJson());
       expect(restored.stage, PersonalitySessionStage.curiosity);
       expect(restored.pendingCuriosityQuestion, 'What would you like to explore?');
     });
