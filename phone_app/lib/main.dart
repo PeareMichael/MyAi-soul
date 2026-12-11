@@ -368,6 +368,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       } finally {
         await sink.close();
       }
+      if (response.contentLength != null && received != response.contentLength) {
+        throw Exception('The model download was interrupted ($received of ${response.contentLength} bytes). Please try again.');
+      }
       if (received < 200000000) throw Exception('The model download looks incomplete. Please try again.');
       if (await destination.exists()) await destination.delete();
       await partial.rename(destination.path);
@@ -514,6 +517,24 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     ], maxTokens: 90);
     personalitySession.setPendingCuriosityQuestion(question.trim().replaceAll(RegExp(r'^[\s"•-]+|[\s"•-]+$'), ''));
     await _savePersonalitySession();
+  }
+
+  Future<void> _retryCuriosityQuestion() async {
+    if (generating ||
+        personalitySession.stage != PersonalitySessionStage.curiosity ||
+        personalitySession.pendingCuriosityQuestion != null) {
+      return;
+    }
+    setState(() { generating = true; error = null; });
+    try {
+      await _prepareCuriosityQuestion();
+      await _recordDiagnostic('curiosity_retry', 'A missing curiosity follow-up was generated successfully.');
+    } catch (e) {
+      await _recordDiagnostic('curiosity_retry_error', 'Could not regenerate the curiosity follow-up (${e.runtimeType}).');
+      if (mounted) setState(() => error = 'Could not prepare the follow-up. Please try again: $e');
+    } finally {
+      if (mounted) setState(() => generating = false);
+    }
   }
 
   Future<void> _submitAnswer() async {
@@ -818,9 +839,17 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       const SizedBox(height: 12),
       Text(isCuriosity ? 'Something in your answer made me curious. I would like to explore that thought a little further.' : 'There are no right answers. Your responses form a starting point, not a finished personality.'),
       const SizedBox(height: 22),
-      TextField(controller: answerController, minLines: 5, maxLines: 9, decoration: const InputDecoration(hintText: 'Take your time…')),
-      const SizedBox(height: 16),
-      FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : isCuriosity ? 'Answer follow-up' : 'Save answer')),
+      if (isCuriosity && personalitySession.pendingCuriosityQuestion == null)
+        FilledButton.icon(
+          onPressed: generating ? null : _retryCuriosityQuestion,
+          icon: const Icon(Icons.refresh),
+          label: Text(generating ? 'Preparing question…' : 'Try generating the question again'),
+        )
+      else ...[
+        TextField(controller: answerController, minLines: 5, maxLines: 9, decoration: const InputDecoration(hintText: 'Take your time…')),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: generating ? null : _submitAnswer, child: Text(generating ? 'Working…' : isCuriosity ? 'Answer follow-up' : 'Save answer')),
+      ],
       if (error != null) Text(error!, style: const TextStyle(color: Colors.orangeAccent)),
     ]);
   }
