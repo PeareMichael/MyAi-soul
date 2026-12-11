@@ -1,0 +1,8 @@
+name: myai_personality_generator
+description: Evolving Personality Generator 0.0.1 for MyAI – The Foundation.
+version: 0.0.1
+publish_to: none
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+dev_dependencies:
+  test: ^1.25.8
