@@ -373,7 +373,7 @@ class _FoundationHomeState extends State<FoundationHome> {
       await store.addAnswer(answered, orientationQuestions[answered], text);
       answerController.clear();
       answered++;
-      await _recordDiagnostic('orientation', 'Orientation answer ${answered}/10 saved.');
+      await _recordDiagnostic('orientation', 'Orientation answer ${answered}/20 saved.');
       if (answered == orientationQuestions.length) {
         await _createStartingProfile();
         if (mounted) setState(() => page = 1);
@@ -390,7 +390,7 @@ class _FoundationHomeState extends State<FoundationHome> {
     final answers = await store.answers();
     final prompt = answers.map((a) => (a['question'] as String) + '\n' + (a['answer'] as String)).join('\n\n');
     final result = await _generate([
-      ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read the ten answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
+      ChatMessage(role: 'system', content: 'You are helping form the tentative starting foundation of a developing AI personality. Read all twenty answers carefully. Write a short, nuanced profile of possible tendencies, values and open questions. Do not claim a fixed personality, consciousness or feelings. Do not invent facts.'),
       ChatMessage(role: 'user', content: prompt),
     ], maxTokens: 260);
     profile = result;
@@ -637,7 +637,7 @@ class _FoundationHomeState extends State<FoundationHome> {
         const SizedBox(height: 14),
         Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Model loaded: ${modelLoaded ? 'Yes' : 'No'}'),
-          Text('Orientation: $answered / 10'),
+          Text('Orientation: $answered / 20'),
           Text('Saved diagnostic events: ${diagnosticEvents.length}'),
           Text('Stored chat messages: ${chatMessages.length}'),
           const SizedBox(height: 12),
