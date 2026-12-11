@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "myai-soul"
 version = "0.0.1"
-description = "Standalone mind core for MyAI – The Foundation"
+description = "Standalone mind core for MyAI Soul"
 requires-python = ">=3.10"
 dependencies = []
 
@@ -14,10 +14,13 @@ local = ["llama-cpp-python>=0.2.90"]
 test = ["pytest>=8.0"]
 
 [project.scripts]
-myai-soul = "soul.cli:main"
+myai-soul-web = "soul.web:main"
 
 [tool.setuptools.packages.find]
 include = ["soul*"]
+
+[tool.setuptools.package-data]
+soul = ["static/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
