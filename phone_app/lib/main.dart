@@ -504,13 +504,14 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     if (legacyAnswers.isNotEmpty) {
       await store.setState('legacy_orientation_answers_preserved_0_0_1', jsonEncode(legacyAnswers));
       if (personalitySession.preliminaryAnswer != null) {
-        final migrated = legacyAnswers.take(20).map((row) {
+        final migrated = legacyAnswers.asMap().entries.take(20).map((entry) {
+          final index = entry.key;
+          final row = entry.value;
           final question = (row['question'] as String?)?.trim();
           final answer = (row['answer'] as String?)?.trim();
           if (answer == null || answer.isEmpty) {
             throw FormatException('A legacy orientation answer is empty.');
           }
-          final index = legacyAnswers.indexOf(row);
           return PersonalityAnswer(
             question: question == null || question.isEmpty
                 ? orientationQuestions[index]
