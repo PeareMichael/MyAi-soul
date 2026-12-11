@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
@@ -60,7 +60,17 @@ jobs:
         run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
-          name: myai-foundation-0.3.5-android-debug
+          name: myai-foundation-0.3.6-android-debug
           path: phone_app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish direct APK download
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v0.3.6 phone_app/build/app/outputs/flutter-apk/app-debug.apk \
+            --title "MyAI – The Foundation 0.3.6" \
+            --notes "Android debug APK for direct installation. Built and tested by GitHub Actions." \
+            --target "$GITHUB_SHA"
