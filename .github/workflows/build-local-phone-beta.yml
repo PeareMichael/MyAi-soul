@@ -37,7 +37,23 @@ jobs:
         run: flutter create --platforms=android --org com.myaifoundation --project-name myai_foundation .
       - name: Add voice recognition permissions
         run: |
-          sed -i '/<application/i\\    <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n    <uses-permission android:name="android.permission.INTERNET" />\\n    <queries>\\n        <intent>\\n            <action android:name="android.speech.RecognitionService" />\\n        </intent>\\n    </queries>' android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          marker = "<application"
+          if marker not in source:
+              raise SystemExit("Android manifest has no application element")
+          additions = """    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.INTERNET" />
+              <queries>
+                  <intent>
+                      <action android:name="android.speech.RecognitionService" />
+                  </intent>
+              </queries>
+          """
+          manifest.write_text(source.replace(marker, additions + marker, 1))
+          PY
       - name: Set Android minimum SDK
         run: sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/' android/app/build.gradle.kts
       - name: Build debug APK
