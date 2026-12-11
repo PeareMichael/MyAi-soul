@@ -15,6 +15,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'chat_reply.dart';
+import 'brain/foundation_brain_core.dart';
+import 'shared/module_data.dart';
+import 'package:myai_master_personality/myai_master_personality.dart';
 
 const modelName = 'SmolLM2-360M-Instruct-Q4_K_M.gguf';
 const modelUrl = 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf';
@@ -117,6 +120,8 @@ class FoundationHome extends StatefulWidget {
 
 class _FoundationHomeState extends State<FoundationHome> with SingleTickerProviderStateMixin {
   final store = LocalStore();
+  final brain = const FoundationBrainCore();
+  MasterPersonalitySession personalitySession = MasterPersonalitySession();
   final controller = LlamaController();
   final stt.SpeechToText speech = stt.SpeechToText();
   final FlutterTts tts = FlutterTts();
@@ -175,6 +180,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       await store.open();
       final a = await store.answers();
       final savedProfile = await store.getState('personality');
+      await _restorePersonalitySession(a);
       preOrientationAnswer = await store.getState('pre_orientation_reflection');
       final dir = await getApplicationDocumentsDirectory();
       final file = File(p.join(dir.path, modelName));
@@ -183,7 +189,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       savedMemories = await store.memories();
       diagnosticEvents = await store.diagnostics();
       await _recordDiagnostic('app', 'App opened; local database ready.');
-      answered = a.length;
+      answered = personalitySession.orientationAnswers.length;
       userTurnCount = chatMessages.where((m) => m['role'] == 'user').length;
       await tts.setLanguage('en-GB');
       // Choose once, then keep the same UK-English voice across every launch.
@@ -225,7 +231,10 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       }
       // Rebuild a missing profile from the answers already saved on this phone.
       // Never restart or repeat orientation just because the profile is absent.
-      if (answered >= orientationQuestions.length && savedProfile == null && modelLoaded) {
+      if (modelLoaded && personalitySession.stage == PersonalitySessionStage.curiosity && personalitySession.pendingCuriosityQuestion == null) {
+        await _prepareCuriosityQuestion();
+      }
+      if (personalitySession.stage == PersonalitySessionStage.personality && savedProfile == null && modelLoaded) {
         await _createStartingProfile();
       }
       if (mounted) setState(() => ready = true);
@@ -418,6 +427,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     setState(() { generating = true; error = null; });
     try {
       await store.setState('pre_orientation_reflection', text);
+      personalitySession.preliminaryAnswer = PersonalityAnswer(question: preOrientationQuestion, answer: text);
+      await _savePersonalitySession();
       preOrientationAnswer = text;
       answerController.clear();
       await _recordDiagnostic('pre_orientation', 'Pre-orientation reflection saved.');
@@ -771,7 +782,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         Text('Orientation: ' + answered.toString() + ' / ' + orientationQuestions.length.toString()),
         Text('Saved memories: ' + savedMemories.length.toString()),
         const SizedBox(height: 8),
-        const Text('Language engine: SmolLM2 360M · llama.cpp · local CPU inference'),
+        const Text('Brain: local context, retrieval and orchestration · Personality Master 0.0.0 · 41-answer source'),
       ]);
 }
 
