@@ -41,3 +41,12 @@ This build is generated from the final 0.3.1 beta commit.
 - If the local model produces a generic refusal for an ordinary chat turn, MyAI retries once with the same conversation and a clearer benign-chat instruction.
 - The existing SQLite database name and Android application identity are unchanged. Existing orientation answers, personality profile, memories and chat history remain on the device and are reused after updating.
 - If all ten orientation answers exist but the saved profile is missing, the app rebuilds the profile from those saved answers; it does not ask the orientation questions again.
+
+
+## 0.3.2 diagnostics beta
+
+- Adds a Diagnostics tab with model state, orientation progress, stored message count and recent technical events.
+- Records app startup, model download/load, orientation save, and chat success/failure events locally.
+- Copy diagnostic report creates a user-controlled text report for sharing with ChatGPT. It contains technical event details and counts, but excludes chat contents, orientation answers and memory contents.
+- Nothing is sent automatically; diagnostics remain on the phone unless you choose to copy and share the report.
+- The SQLite database is upgraded in place, preserving existing app data. If you choose to repeat orientation, use the app's existing saved progress; the beta does not automatically erase it.
