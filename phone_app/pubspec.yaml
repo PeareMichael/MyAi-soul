@@ -14,8 +14,8 @@ dependencies:
   path: ^1.9.1
   speech_to_text: ^7.3.0
   flutter_tts: ^4.2.3
-  myai_master_personality:
-    path: ../personality_master_0_0_0
+  myai_personality_generator:
+    path: ../personality_generator_0_0_1
 dev_dependencies:
   flutter_test:
     sdk: flutter
