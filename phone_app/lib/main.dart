@@ -824,6 +824,32 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     if (mounted) setState(() {});
   }
 
+  Future<void> _shareRandomImaginedMemory() async {
+    final fictionalRecords = await store.imaginedMemories();
+    if (fictionalRecords.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('There are no imagined memories to share yet. Create one first.')),
+      );
+      return;
+    }
+    final selected = fictionalRecords[math.Random().nextInt(fictionalRecords.length)];
+    final topic = (selected['topic'] as String?)?.trim();
+    final storedContent = (selected['body'] as String?)?.trim() ?? '';
+    const fictionLabel = 'IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT.';
+    final content = storedContent.replaceFirst(
+      RegExp(r'^IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT\\.?\\s*', caseSensitive: false),
+      '',
+    ).trim();
+    final message = '✨ A little fictional memory${topic == null || topic.isEmpty ? '' : ' about $topic'} for you:\\n\\n$content\\n\\n(Fictional — this did not happen in real life.)';
+    await persistence.saveMessage(BodyChatMessage(role: 'assistant', content: message));
+    if (mounted) {
+      setState(() => chatMessages.add({'role': 'assistant', 'body': message}));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('MyAI shared a fictional memory in your chat.')),
+      );
+    }
+  }
+
   Future<void> _deleteImaginedMemory(int id) async {
     await persistence.deleteImaginedMemory(id);
     savedImaginedMemories = await store.imaginedMemories();
@@ -1056,6 +1082,12 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         const SizedBox(height: 18),
         const Text('Imagined memories', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const Text('Fictional creations stored separately. These are never evidence that an event happened.'),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: savedImaginedMemories.isEmpty ? null : _shareRandomImaginedMemory,
+          icon: const Icon(Icons.auto_awesome),
+          label: const Text('Share a random fictional memory'),
+        ),
         for (final m in savedImaginedMemories) Card(child: ListTile(
           leading: const Icon(Icons.auto_awesome_outlined),
           title: Text(m['topic'] as String),
