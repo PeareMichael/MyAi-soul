@@ -332,6 +332,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   DateTime sessionStartedAt = DateTime.now();
   String? latestDataReportPath;
   String? latestDataReportZipPath;
+  String? dataReportSaveStatus;
+  static const MethodChannel _dataReportChannel = MethodChannel('com.myaifoundation.myai_foundation/data_report');
   bool finalisingReport = false;
   String? error;
   String profile = 'Your personality will begin developing after orientation.';
@@ -464,6 +466,18 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       );
       latestDataReportPath = file.path;
       latestDataReportZipPath = zip.path;
+      if (closeApp) {
+        final savedLocation = await _dataReportChannel.invokeMethod<String>(
+          'saveReportToChosenFolder',
+          {'fileName': p.basename(zip.path), 'bytes': await zip.readAsBytes()},
+        );
+        if (savedLocation == null || savedLocation.isEmpty) {
+          dataReportSaveStatus = 'Folder selection cancelled. Your report remains safely inside MyAI; the app has not closed.';
+          if (mounted) setState(() {});
+          return;
+        }
+        dataReportSaveStatus = 'Saved successfully to your chosen folder.';
+      }
       await store.setState('diagnostics_last_report_path', file.path);
       await store.setState('diagnostics_last_report_zip_path', zip.path);
       await store.setState('diagnostics_session_started_at', now.toUtc().toIso8601String());
@@ -476,7 +490,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         );
       }
     } catch (e) {
+      dataReportSaveStatus = 'Could not save the report (${e.runtimeType}). MyAI will remain open.';
       await _recordDiagnostic('report_error', 'Data report generation failed (${e.runtimeType}).');
+      if (mounted) setState(() {});
     } finally {
       finalisingReport = false;
       if (mounted) setState(() {});
@@ -1396,6 +1412,10 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           const Text('It excludes conversation text, memories, personality profile, orientation answers, speech transcripts/audio, credentials and event details.'),
           const SizedBox(height: 12),
           Text(latestDataReportZipPath == null ? 'A report will be created when this session is finalised.' : 'Latest ZIP: ${p.basename(latestDataReportZipPath!)}'),
+          if (dataReportSaveStatus != null) ...[
+            const SizedBox(height: 8),
+            Text(dataReportSaveStatus!),
+          ],
           if (latestDataReportZipPath != null) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -1415,7 +1435,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
             label: Text(finalisingReport ? 'Generating report…' : 'Generate report & close MyAI'),
           ),
           const SizedBox(height: 8),
-          const Text('Reports are saved locally as ZIP files. Use Share latest Data Report ZIP, then choose ChatGPT to attach the report manually. Nothing is uploaded without your action.', style: TextStyle(color: Colors.white70)),
+          const Text('MyAI generates the ZIP first, then Android lets you choose the destination folder. MyAI closes only after the copy succeeds. Nothing is uploaded automatically.', style: TextStyle(color: Colors.white70)),
         ]))),
       ]);
 
