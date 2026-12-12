@@ -45,5 +45,6 @@ class BodyMemoryProvenance {
   final String sourceStatus;
   final DateTime createdAt;
 
-  bool get hasOriginalSource => sourceStatus == 'available';
+  bool get hasOriginalSource =>
+      sourceStatus == 'available' && rawSource.trim().isNotEmpty;
 }
