@@ -202,6 +202,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   BrainThinkingSnapshot? thinkingSnapshot;
   bool simpleThinking = true;
   static const int _imaginedMemoryOfferInterval = 5;
+  bool automaticImaginedMemoryOffers = true;
   bool pendingImaginedMemoryOffer = false;
   late final BrainPort brainPort = LocalFoundationBrain(
     generate: (messages, {maxTokens = 220}) =>
@@ -286,6 +287,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       final a = await store.answers();
       final savedProfile = await store.getState('personality');
       simpleThinking = (await store.getState('thinking_detail_level')) != 'detailed';
+      automaticImaginedMemoryOffers =
+          (await store.getState('imagined_memory_offers_enabled')) != 'false';
       await _restorePersonalitySession(a);
       preOrientationAnswer = await store.getState('pre_orientation_reflection');
       final dir = await getApplicationDocumentsDirectory();
@@ -755,7 +758,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       if (mounted) setState(() => chatMessages.add({'role': 'assistant', 'body': reply}));
       if (voiceMode) await _speakReply(reply);
       userTurnCount++;
-      if (userTurnCount % _imaginedMemoryOfferInterval == 0 &&
+      if (automaticImaginedMemoryOffers &&
+          userTurnCount % _imaginedMemoryOfferInterval == 0 &&
           savedImaginedMemories.isNotEmpty && mounted) {
         setState(() => pendingImaginedMemoryOffer = true);
       }
@@ -931,6 +935,14 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     return _chatPage();
   }
 
+  Future<void> _setAutomaticImaginedMemoryOffers(bool enabled) async {
+    setState(() {
+      automaticImaginedMemoryOffers = enabled;
+      if (!enabled) pendingImaginedMemoryOffer = false;
+    });
+    await store.setState('imagined_memory_offers_enabled', enabled ? 'true' : 'false');
+  }
+
   Widget _settingsPage() {
     if (page == 2) return _memoryPage();
     if (page == 3) return _profilePage();
@@ -947,6 +959,14 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         ListTile(leading: const Icon(Icons.psychology_outlined), title: const Text('Developing mind'), subtitle: const Text('MyAI’s evolving personality foundation'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 3)),
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.psychology_alt_outlined), title: const Text('Thinking interface'), subtitle: const Text('See what MyAI is using and how it reached a response'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 5)),
+        const Divider(height: 1),
+        SwitchListTile(
+          secondary: const Icon(Icons.auto_awesome_outlined),
+          title: const Text('Fictional memory offers'),
+          subtitle: const Text('Let MyAI occasionally offer to share a saved fictional memory.'),
+          value: automaticImaginedMemoryOffers,
+          onChanged: _setAutomaticImaginedMemoryOffers,
+        ),
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
         const Divider(height: 1),
