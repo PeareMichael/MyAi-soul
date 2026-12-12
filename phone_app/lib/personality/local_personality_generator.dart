@@ -1,4 +1,5 @@
 import '../body/body_ports.dart';
+import 'package:myai_personality_generator/myai_personality_generator.dart';
 
 typedef SaveReflection = Future<void> Function(String answer);
 typedef SaveOrientationAnswer = Future<void> Function(int index, String answer);
@@ -53,6 +54,36 @@ class LocalPersonalityGenerator implements PersonalityGeneratorPort {
 
   @override
   Future<String?> loadDevelopingProfile() => _loadProfile();
+
+  @override
+  String buildInitialCorePrompt(PersonalityGeneratorSource source) =>
+      const PersonalityGeneratorBuilder().buildInitialCorePrompt(source);
+
+  @override
+  String buildEvolutionPrompt({
+    required String currentProfile,
+    required String experienceInterpretation,
+    required String relevantMemories,
+    required String immutableSourceJson,
+  }) =>
+      const PersonalityGeneratorBuilder().buildEvolutionPrompt(
+        currentProfile: currentProfile,
+        experienceInterpretation: experienceInterpretation,
+        relevantMemories: relevantMemories,
+        immutableSourceJson: immutableSourceJson,
+      );
+
+  @override
+  String buildMemoryInterpretationPrompt({
+    required String currentProfile,
+    required String topic,
+    required String rawInformation,
+  }) =>
+      const PersonalityGeneratorBuilder().buildMemoryInterpretationPrompt(
+        currentProfile: currentProfile,
+        topic: topic,
+        rawInformation: rawInformation,
+      );
 
   @override
   Future<String> createStartingProfile() => _createProfile();
