@@ -63,7 +63,8 @@ String normalizeCuriosityQuestion(String generated) {
   return question;
 }
 
-class LocalStore implements BodyPersistencePort {
+class LocalStore implements BodyPersistencePort, DiagnosticsPort {
+  String? activeDiagnosticSessionId;
   late Database db;
 
   Future<void> open() async {
@@ -146,6 +147,26 @@ class LocalStore implements BodyPersistencePort {
 
   Future<List<Map<String, Object?>>> diagnosticEventRows({int limit = 500}) =>
       db.query('diagnostic_events', orderBy: 'id DESC', limit: limit);
+
+  @override
+  Future<void> record(DiagnosticEvent event) async {
+    final sessionId = activeDiagnosticSessionId;
+    if (sessionId == null) return;
+    await addDiagnosticEvent(sessionId, event);
+  }
+
+  @override
+  Future<List<DiagnosticEvent>> recentEvents({int limit = 500}) async {
+    final rows = await diagnosticEventRows(limit: limit);
+    return rows.map((row) => DiagnosticEvent(
+      timestamp: DateTime.tryParse(row['timestamp'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
+      subsystem: row['subsystem'] as String,
+      code: row['code'] as String,
+      outcome: row['outcome'] as String,
+      durationMs: row['duration_ms'] as int?,
+      errorType: row['error_type'] as String?,
+    )).toList();
+  }
 
 
   // BodyPersistencePort adapter: convert the existing SQLite records into
@@ -321,6 +342,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     personality: personalityPort,
     persistence: persistence,
     speech: speech,
+    diagnostics: store,
   );
   final answerController = TextEditingController();
   final chatController = TextEditingController();
@@ -388,7 +410,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         ));
       }
       diagnosticSessionId = DateTime.now().microsecondsSinceEpoch.toString();
+      store.activeDiagnosticSessionId = diagnosticSessionId;
       await store.setState('diagnostic_active_session_id', diagnosticSessionId);
+      await store.setState('diagnostic_active_session_started_at', DateTime.now().toUtc().toIso8601String());
       await _recordTechnicalEvent('app', 'session_started', 'started');
       final a = await store.answers();
       final savedProfile = await store.getState('personality');
@@ -439,7 +463,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         errorType: errorType,
       );
       diagnosticEventBuffer.add(event);
-      await store.addDiagnosticEvent(diagnosticSessionId, event);
+      await (bodyModules.diagnostics ?? store).record(event);
     } catch (_) {
       // Diagnostic capture is best-effort and must never block MyAI.
     }
@@ -473,27 +497,33 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   }
 
   Future<String> _diagnosticReport() async {
-    final events = await store.diagnostics(limit: 40);
-    final answerRows = await store.answers();
-    final memoryRows = await store.memories();
-    final messageRows = await store.messages();
-    final lines = <String>[
-      'MyAI – The Foundation diagnostic report',
-      'App version: 0.4.0',
-      'Platform: Android ${Platform.operatingSystemVersion}',
-      'Model: SmolLM2 360M (local llama.cpp)',
-      'Model loaded: $modelLoaded',
-      'Orientation answers saved: ${answerRows.length}/${orientationQuestions.length}',
-      'Memories saved: ${memoryRows.length}',
-      'Recent chat messages stored: ${messageRows.length}',
-      'Generated: ${DateTime.now().toIso8601String()}',
-      '',
-      'Recent diagnostic events (newest first):',
-      ...events.map((e) => '${e['created_at']} [${e['category']}] ${e['detail']}'),
-      '',
-      'Privacy: this report excludes chat text, orientation answers and memory contents.',
-    ];
-    return lines.join('\n');
+    final generatedAt = DateTime.now();
+    final rows = await store.diagnosticEventRows(limit: 500);
+    final sessionRows = rows.where((row) => row['session_id'] == diagnosticSessionId).toList();
+    final events = sessionRows.map((row) => DiagnosticEvent(
+      timestamp: DateTime.tryParse(row['timestamp'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
+      subsystem: row['subsystem'] as String,
+      code: row['code'] as String,
+      outcome: row['outcome'] as String,
+      durationMs: row['duration_ms'] as int?,
+      errorType: row['error_type'] as String?,
+    )).toList().reversed.toList();
+    final storedStart = await store.getState('diagnostic_active_session_started_at');
+    final sessionStartedAt = DateTime.tryParse(storedStart ?? '') ??
+        (events.isNotEmpty ? events.first.timestamp : generatedAt);
+    final snapshot = DiagnosticReportSnapshot(
+      schemaVersion: 1,
+      appVersion: '0.4.0',
+      buildNumber: '3',
+      platform: Platform.operatingSystem,
+      osVersion: Platform.operatingSystemVersion,
+      sessionId: diagnosticSessionId,
+      sessionStartedAt: sessionStartedAt,
+      generatedAt: generatedAt,
+      modelLoaded: modelLoaded,
+      events: events,
+    );
+    return '${snapshot.summaryText()}\n\nSTRUCTURED REPORT\n${const JsonEncoder.withIndent('  ').convert(snapshot.toJson())}';
   }
 
   Future<void> _copyDiagnosticReport() async {
@@ -1371,7 +1401,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           Text('Saved diagnostic events: ${diagnosticEvents.length}'),
           Text('Stored chat messages: ${chatMessages.length}'),
           const SizedBox(height: 12),
-          FilledButton.icon(onPressed: _copyDiagnosticReport, icon: const Icon(Icons.copy), label: const Text('Copy diagnostic report')),
+          FilledButton.icon(onPressed: _copyDiagnosticReport, icon: const Icon(Icons.copy), label: const Text('Copy privacy-safe Data Report')),
         ]))),
         const SizedBox(height: 12),
         const Text('Recent events', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
