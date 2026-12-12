@@ -1,4 +1,5 @@
 import '../brain/brain_port.dart';
+import '../diagnostics/diagnostic_event.dart';
 import '../personality/personality_generator_port.dart';
 import '../shared/module_data.dart';
 
@@ -31,6 +32,12 @@ abstract interface class BodySpeechPort {
   Future<void> stopSpeaking();
 }
 
+/// Diagnostics are injected at the BODY boundary. Implementations must accept only typed allow-listed events and must never receive user content.
+abstract interface class DiagnosticsPort {
+  Future<void> record(DiagnosticEvent event);
+  Future<List<DiagnosticEvent>> recentEvents({int limit = 500});
+}
+
 /// Dependencies supplied when the independent modules are assembled.
 class FoundationBodyModules {
   const FoundationBodyModules({
@@ -38,10 +45,12 @@ class FoundationBodyModules {
     required this.personality,
     required this.persistence,
     required this.speech,
+    this.diagnostics,
   });
 
   final BrainPort brain;
   final PersonalityGeneratorPort personality;
   final BodyPersistencePort persistence;
   final BodySpeechPort speech;
+  final DiagnosticsPort? diagnostics;
 }
