@@ -19,12 +19,19 @@ class LocalFoundationBrain implements BrainPort {
   final BrainTextGenerator generate;
   final FoundationBrainCore _core;
   BodyModuleStatus _status = BodyModuleStatus.disconnected;
+  bool _disposed = false;
 
   @override
   Future<BodyModuleStatus> get status async => _status;
 
   @override
   Future<void> initialize() async {
+    if (_disposed) {
+      throw StateError('A disposed Brain cannot be initialized again.');
+    }
+    if (_status == BodyModuleStatus.busy) {
+      throw StateError('Brain cannot be initialized while responding.');
+    }
     _status = BodyModuleStatus.ready;
   }
 
@@ -35,8 +42,8 @@ class LocalFoundationBrain implements BrainPort {
     required String developingProfile,
     required List<BodyMemory> memories,
   }) async* {
-    if (_status != BodyModuleStatus.ready) {
-      throw StateError('Brain must be initialized before responding.');
+    if (_disposed || _status != BodyModuleStatus.ready) {
+      throw StateError('Brain must be initialized and active before responding.');
     }
     _status = BodyModuleStatus.busy;
     try {
@@ -61,14 +68,22 @@ class LocalFoundationBrain implements BrainPort {
         ChatMessage(role: 'system', content: systemPrompt),
         ...history,
       ], maxTokens: 220);
+
+      // Disposal may happen while the injected model is generating. Do not
+      // publish a late reply from a Brain whose owner has already disposed it.
+      if (_disposed) return;
       yield reply;
     } finally {
-      _status = BodyModuleStatus.ready;
+      // Never let an in-flight response resurrect a disposed Brain as ready.
+      if (!_disposed) {
+        _status = BodyModuleStatus.ready;
+      }
     }
   }
 
   @override
   Future<void> dispose() async {
+    _disposed = true;
     _status = BodyModuleStatus.disconnected;
   }
 }
