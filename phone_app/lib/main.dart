@@ -801,7 +801,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     try {
       final topic = topicController.text.trim().isEmpty ? 'general' : topicController.text.trim();
       final interpreted = await _generate([
-        ChatMessage(role: 'system', content: 'Interpret new information as MyAI Personality before it is committed to Brain Memory. Preserve the factual content and uncertainty. Do not invent details.'),
+        ChatMessage(role: 'system', content: 'Interpret new information as MyAI Personality before it is committed to Brain Memory. Preserve factual content and uncertainty. Never invent an event as fact. If the user explicitly asks for an imagined or fictional personal memory, label it exactly 'IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT' and keep it clearly distinct from factual memories.'),
         ChatMessage(role: 'user', content: const PersonalityGeneratorBuilder().buildMemoryInterpretationPrompt(currentProfile: profile, topic: topic, rawInformation: raw)),
       ], maxTokens: 220);
       // Memory receives only the Personality-processed record.
@@ -984,7 +984,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   Widget _memoryPage() => ListView(padding: const EdgeInsets.all(18), children: [
         TextButton.icon(onPressed: () => setState(() => page = 1), icon: const Icon(Icons.arrow_back), label: const Text('Back to settings')),
         const Text('Memories', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
-        const Text('Things you choose to tell MyAI. Stored only on this phone.'),
+        const Text('Information you choose to save. Imagined memories must be clearly labelled as fiction, never as real events. Stored only on this phone.'),
         const SizedBox(height: 16),
         TextField(controller: topicController, decoration: const InputDecoration(hintText: 'Topic (optional)')),
         const SizedBox(height: 8),
