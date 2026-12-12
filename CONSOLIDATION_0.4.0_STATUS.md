@@ -30,3 +30,30 @@
 ## Preservation rules
 - Do not change Foundation 0.3.6, 0.3.7, 0.3.9, BODY 0.3.8, or the independent Brain/Personality source branches while building this candidate.
 - Do not move the default branch or promote 0.4.0 until all blocking checks pass and the user accepts the candidate.
+
+
+## BODY dependency-injection progress (2026-12-12)
+
+Completed in the isolated candidate branch:
+- `LocalStore` now implements `BodyPersistencePort`, converting SQLite rows into module-neutral BODY message and memory records.
+- The Foundation screen now uses the persistence port for chat message writes and user-saved memories.
+- Added `PlatformBodySpeech` as the Android implementation of `BodySpeechPort`.
+- Speech recognition, text-to-speech, UK-English voice selection, and voice persistence are now routed through the speech adapter.
+- The Foundation screen now holds the speech dependency through the `BodySpeechPort` interface.
+- Existing UI widgets and layout code were not intentionally changed.
+
+Not yet complete:
+- Brain and Personality runtime implementations still need to be assembled behind their ports.
+- `FoundationBodyModules` is not yet the single composition root for all four modules.
+- The conversation-to-Memory experience commit loop remains outstanding.
+- No Flutter/Dart test or Android build has been run in this environment. The repository's existing GitHub Actions test workflow runs Python tests only and is not configured to validate this Flutter app.
+- Physical-device voice, persistence, and visual regression tests remain outstanding.
+
+Relevant candidate commits:
+- Persistence adapter and interface implementation: `050c10c3d1abcac764431c8f715f22655347a990`
+- Android speech adapter: `8ee92d028fb7c52c8b08b5eec8b2358f4907532a`
+- Speech adapter voice persistence correction: `4360aba325585464e64e0c5e557c9260bf70993d`
+- BODY speech wiring: `9c5ed08569db10bb709dc365f4b1a68b9ef64932`
+- Persistence interface wiring and cleanup: `be1a7c00a5b52fbf25dfcfe49ebb47c17030a51e`
+
+These are candidate-branch changes only. No protected master or source branch has been modified or promoted.
