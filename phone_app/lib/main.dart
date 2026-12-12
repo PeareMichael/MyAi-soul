@@ -11,6 +11,7 @@ import 'package:llama_flutter_android/llama_flutter_android.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'chat_reply.dart';
 import 'foundation_visual_spec.dart';
@@ -326,6 +327,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   List<Map<String, Object?>> diagnosticEvents = [];
   DateTime sessionStartedAt = DateTime.now();
   String? latestDataReportPath;
+  String? latestDataReportZipPath;
   bool finalisingReport = false;
   String? error;
   String profile = 'Your personality will begin developing after orientation.';
@@ -378,6 +380,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       savedMemories = await store.memories();
       savedImaginedMemories = await store.imaginedMemories();
       diagnosticEvents = await store.diagnostics();
+      latestDataReportPath = await store.getState('diagnostics_last_report_path');
+      latestDataReportZipPath = await store.getState('diagnostics_last_report_zip_path');
       await _recordDiagnostic('app', 'App opened; local database ready.');
       answered = personalitySession.orientationAnswers.length;
       userTurnCount = chatMessages.where((m) => m['role'] == 'user').length;
@@ -439,14 +443,24 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       final dir = await getApplicationDocumentsDirectory();
       final reportsDir = Directory(p.join(dir.path, 'Diagnostics'));
       final stamp = now.toUtc().toIso8601String().replaceAll(':', '').replaceAll('-', '').replaceAll('.', '');
+      final reportJson = builder.encode(report);
+      final reportSummary = builder.summary(report);
       final file = await writeDataReport(
         directory: reportsDir,
         fileName: 'myai-data-report-$stamp.json',
-        json: builder.encode(report),
-        summary: builder.summary(report),
+        json: reportJson,
+        summary: reportSummary,
+      );
+      final zip = await createDataReportZip(
+        directory: reportsDir,
+        baseName: 'myai-data-report-$stamp',
+        json: reportJson,
+        summary: reportSummary,
       );
       latestDataReportPath = file.path;
+      latestDataReportZipPath = zip.path;
       await store.setState('diagnostics_last_report_path', file.path);
+      await store.setState('diagnostics_last_report_zip_path', zip.path);
       await store.setState('diagnostics_session_started_at', now.toUtc().toIso8601String());
       sessionStartedAt = now;
       await store.addDiagnostic('report_generated', 'Privacy-safe technical data report generated.');
@@ -1375,7 +1389,19 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           const SizedBox(height: 10),
           const Text('It excludes conversation text, memories, personality profile, orientation answers, speech transcripts/audio, credentials and event details.'),
           const SizedBox(height: 12),
-          Text(latestDataReportPath == null ? 'A report will be created when this session is finalised.' : 'Latest report: ${p.basename(latestDataReportPath!)}'),
+          Text(latestDataReportZipPath == null ? 'A report will be created when this session is finalised.' : 'Latest ZIP: ${p.basename(latestDataReportZipPath!)}'),
+          if (latestDataReportZipPath != null) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final zipPath = latestDataReportZipPath;
+                if (zipPath == null || !await File(zipPath).exists()) return;
+                await Share.shareXFiles([XFile(zipPath)], text: 'MyAI – The Foundation technical Data Report');
+              },
+              icon: const Icon(Icons.share_outlined),
+              label: const Text('Share latest Data Report ZIP'),
+            ),
+          ],
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: finalisingReport ? null : () => _finaliseDataReport(closeApp: true),
@@ -1383,7 +1409,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
             label: Text(finalisingReport ? 'Generating report…' : 'Generate report & close MyAI'),
           ),
           const SizedBox(height: 8),
-          const Text('The report is saved in MyAI’s private app storage. A later update will add a one-tap share/export action so you can attach it here.', style: TextStyle(color: Colors.white70)),
+          const Text('Reports are saved locally as ZIP files. Use Share latest Data Report ZIP, then choose ChatGPT to attach the report manually. Nothing is uploaded without your action.', style: TextStyle(color: Colors.white70)),
         ]))),
       ]);
 
