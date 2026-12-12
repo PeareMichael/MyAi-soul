@@ -835,12 +835,11 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final selected = fictionalRecords[math.Random().nextInt(fictionalRecords.length)];
     final topic = (selected['topic'] as String?)?.trim();
     final storedContent = (selected['body'] as String?)?.trim() ?? '';
-    const fictionLabel = 'IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT.';
     final content = storedContent.replaceFirst(
-      RegExp(r'^IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT\\.?\\s*', caseSensitive: false),
+      RegExp(r'^IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT\.?\s*', caseSensitive: false),
       '',
     ).trim();
-    final message = '✨ A little fictional memory${topic == null || topic.isEmpty ? '' : ' about $topic'} for you:\\n\\n$content\\n\\n(Fictional — this did not happen in real life.)';
+    final message = '✨ A little fictional memory${topic == null || topic.isEmpty ? '' : ' about $topic'} for you:\n\n$content\n\n(Fictional — this did not happen in real life.)';
     await persistence.saveMessage(BodyChatMessage(role: 'assistant', content: message));
     if (mounted) {
       setState(() => chatMessages.add({'role': 'assistant', 'body': message}));
