@@ -1,0 +1,123 @@
+import 'dart:async';
+
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+
+import 'body_ports.dart';
+
+/// Android speech adapter. The BODY talks to the stable BodySpeechPort;
+/// platform plugins remain contained in this implementation.
+class PlatformBodySpeech implements BodySpeechPort {
+  PlatformBodySpeech({
+    void Function(String status)? onStatus,
+    void Function(String message)? onError,
+  })  : _onStatus = onStatus,
+        _onError = onError;
+
+  final void Function(String status)? _onStatus;
+  final void Function(String message)? _onError;
+  final stt.SpeechToText _recognizer = stt.SpeechToText();
+  final FlutterTts _synthesizer = FlutterTts();
+  bool _available = false;
+
+  @override
+  Future<bool> get isAvailable async => _available;
+
+  /// Select and persist one UK-English voice when the device offers one.
+  Future<void> configureUkVoice({
+    required Future<String?> Function() loadSavedVoice,
+    required Future<void> Function(String encodedVoice) saveVoice,
+  }) async {
+    await _synthesizer.setLanguage('en-GB');
+    try {
+      final savedVoice = await loadSavedVoice();
+      if (savedVoice != null) {
+        final decoded = _decodeVoice(savedVoice);
+        if (decoded != null) {
+          await _synthesizer.setVoice(decoded);
+        }
+      } else {
+        final voices = await _synthesizer.getVoices;
+        if (voices is List) {
+          final available = voices.whereType<Map>().toList();
+          final ukVoices = available.where((voice) {
+            final locale = (voice['locale'] ?? voice['language'] ?? '')
+                .toString()
+                .toLowerCase()
+                .replaceAll('_', '-');
+            return locale == 'en-gb' || locale.startsWith('en-gb-');
+          }).toList();
+          final englishVoices = available.where((voice) {
+            final locale = (voice['locale'] ?? voice['language'] ?? '')
+                .toString()
+                .toLowerCase();
+            return locale.startsWith('en');
+          }).toList();
+          final choices = ukVoices.isNotEmpty ? ukVoices : englishVoices;
+          if (choices.isNotEmpty) {
+            final selected = choices.first;
+            final voice = Map<String, String>.from(
+              selected.map((key, value) =>
+                  MapEntry(key.toString(), value.toString())),
+            );
+            await _synthesizer.setVoice(voice);
+            await saveVoice(_encodeVoice(voice));
+          }
+        }
+      }
+    } catch (_) {
+      // Android's en-GB default remains the safe fallback.
+    }
+    await _synthesizer.awaitSpeakCompletion(true);
+  }
+
+  Map<String, String>? _decodeVoice(String encoded) {
+    try {
+      final decoded = Uri.splitQueryString(encoded);
+      return decoded.isEmpty ? null : decoded;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _encodeVoice(Map<String, String> voice) =>
+      voice.entries.map((e) => '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}').join('&');
+
+  @override
+  Future<void> startListening(
+    Future<void> Function(String transcript) onFinalResult,
+  ) async {
+    _available = await _recognizer.initialize(
+      onStatus: (status) => _onStatus?.call(status),
+      onError: (failure) => _onError?.call(failure.errorMsg),
+    );
+    if (!_available) {
+      throw StateError('Android speech recognition is unavailable.');
+    }
+    await _recognizer.listen(
+      localeId: 'en_GB',
+      listenFor: const Duration(seconds: 45),
+      pauseFor: const Duration(seconds: 3),
+      onResult: (result) {
+        final transcript = result.recognizedWords.trim();
+        if (result.finalResult && transcript.isNotEmpty) {
+          unawaited(onFinalResult(transcript));
+        }
+      },
+    );
+  }
+
+  @override
+  Future<void> stopListening() => _recognizer.stop();
+
+  @override
+  Future<void> speak(String text) => _synthesizer.speak(text);
+
+  @override
+  Future<void> stopSpeaking() => _synthesizer.stop();
+
+  Future<void> dispose() async {
+    await _recognizer.stop();
+    await _synthesizer.stop();
+  }
+}
