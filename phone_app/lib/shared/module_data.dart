@@ -24,3 +24,26 @@ class BodyMemory {
   final String content;
   final DateTime createdAt;
 }
+
+
+/// Records both the original user-supplied source and Personality's
+/// interpretation. Legacy records explicitly indicate when source is absent.
+class BodyMemoryProvenance {
+  const BodyMemoryProvenance({
+    required this.memoryType,
+    required this.memoryId,
+    required this.rawSource,
+    required this.interpretedContent,
+    required this.sourceStatus,
+    required this.createdAt,
+  });
+
+  final String memoryType;
+  final int memoryId;
+  final String rawSource;
+  final String interpretedContent;
+  final String sourceStatus;
+  final DateTime createdAt;
+
+  bool get hasOriginalSource => sourceStatus == 'available';
+}
