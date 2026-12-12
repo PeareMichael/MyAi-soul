@@ -424,10 +424,11 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
 
   Future<void> _finaliseDataReport({required bool closeApp}) async {
     if (finalisingReport || !store.db.isOpen) {
-      if (closeApp) SystemNavigator.pop();
+      if (closeApp && savedToUserFolder) SystemNavigator.pop();
       return;
     }
     finalisingReport = true;
+    var savedToUserFolder = false;
     if (mounted) setState(() {});
     try {
       final now = DateTime.now();
@@ -477,6 +478,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           return;
         }
         dataReportSaveStatus = 'Saved successfully to your chosen folder.';
+        savedToUserFolder = true;
       }
       await store.setState('diagnostics_last_report_path', file.path);
       await store.setState('diagnostics_last_report_zip_path', zip.path);
