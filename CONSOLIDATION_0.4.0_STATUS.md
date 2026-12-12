@@ -9,7 +9,7 @@
 ## Agreed target versions
 - Foundation: 0.4.0
 - BODY: 0.3.8
-- Brain: 0.0.0 (user-specified target)
+- Brain: 0.0.1 (user-confirmed correct version)
 - Personality Generator: 0.0.1 (user-designated new Personality master)
 
 ## Verified source findings
@@ -20,8 +20,8 @@
 - The candidate's Android package version is `0.4.0+3`.
 - The integration manifest says the Personality 0.0.1 package is loaded from `../personality_generator_0_0_1`.
 
-## Blocking discrepancies and unfinished verification
-1. The checked-out independent Brain master repository, `PeareMichael/MyAi-SoulCore-BETA`, currently declares package version `0.0.1` on both `main` and `master-copy-2026-12-11`. The 0.4.0 integration code also declares `FoundationBrainCore.version = '0.0.1'`. This does not match the agreed Brain 0.0.0 target. Do not silently relabel or overwrite the independent Brain master.
+## Unfinished verification
+1. Brain version discrepancy is resolved: the user confirmed 0.0.1 is correct. The independent Brain master and integrated Dart Brain core both declare 0.0.1. Preserve the independent master unchanged.
 2. Personality 0.0.1 is currently on `personality/development-0.0.1`; its README calls it a development version and says Personality 0.0.0 remains the protected master. The user has since designated 0.0.1 as the new master. Promote it only after its tests and master-copy preservation are verified.
 3. The integration manifest itself records unfinished BODY dependency injection, missing separate raw-source provenance on the Memory save path, and an incomplete conversation experience-to-Memory commit path.
 4. The exact 0.4.0 commit's CI/workflow evidence and Android artifact have not yet been verified.
