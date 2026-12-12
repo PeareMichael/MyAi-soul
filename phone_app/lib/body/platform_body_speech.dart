@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -61,7 +62,7 @@ class PlatformBodySpeech implements BodySpeechPort {
                   MapEntry(key.toString(), value.toString())),
             );
             await _synthesizer.setVoice(voice);
-            await saveVoice(_encodeVoice(voice));
+            await saveVoice(jsonEncode(voice));
           }
         }
       }
@@ -73,15 +74,15 @@ class PlatformBodySpeech implements BodySpeechPort {
 
   Map<String, String>? _decodeVoice(String encoded) {
     try {
-      final decoded = Uri.splitQueryString(encoded);
-      return decoded.isEmpty ? null : decoded;
+      final decoded = jsonDecode(encoded);
+      if (decoded is! Map) return null;
+      return Map<String, String>.from(decoded.map(
+        (key, value) => MapEntry(key.toString(), value.toString()),
+      ));
     } catch (_) {
       return null;
     }
   }
-
-  String _encodeVoice(Map<String, String> voice) =>
-      voice.entries.map((e) => '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}').join('&');
 
   @override
   Future<void> startListening(
