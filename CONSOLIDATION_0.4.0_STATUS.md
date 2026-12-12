@@ -207,3 +207,51 @@ Validation: source updated on the candidate branch. Flutter formatting, Dart ana
 - The user still chooses **Share one** or **Not now**; stories remain sourced only from the separate imagined-memory store and carry an explicit fiction disclaimer.
 - Source commit: `81e8d0c6e7858095a820544ef9643dc97ab68fae`.
 - Validation pending: Dart formatting, Flutter analysis, unit tests, Android build and Xperia L3 device testing have not been run.
+
+## Stage 1 progress — A3 documentation correction and A4 visual review (2026-12-12)
+
+### A3 — corrected integration documentation
+
+**Complete.** Replaced the misleadingly named `MYAI_FOUNDATION_0.3.9_INTEGRATION.md` with `MYAI_FOUNDATION_0.4.0_INTEGRATION.md` on the isolated candidate branch.
+
+The corrected document was checked against the actual candidate manifests and source:
+- Foundation Android app: `0.4.0+3`.
+- BODY source checkpoint: `0.3.8`.
+- Integrated Dart Brain core: `0.0.1`; independent Brain source remains separately referenced.
+- App dependency: local `myai_personality_generator` package version `0.0.1`; Personality 0.0.0 is retained only as a historical fallback and is not the app dependency.
+- Clarified which ports/adapters and memory stores exist, and which parts of the composition root, provenance and experience-to-Memory path remain incomplete.
+- Updated the feature summary for the current candidate and kept build/device validation explicitly pending.
+
+Verification:
+- New 0.4.0 document fetched back from GitHub and checked.
+- Legacy 0.3.9-named document removed after the replacement was verified.
+- Add-document commit: `88ab5fe4e9a538e0c1d383892f50ab91b6082349`.
+- Remove-legacy-document commit: `a216462f1283fa73ac9b6d02377052412f1b554a`.
+
+### A4 — source-level visual comparison
+
+**Source-level review completed; rendered comparison still outstanding.**
+
+Compared `phone_app/lib/main.dart` on:
+- Approved 0.3.6 baseline: `beta/0.3.6-twenty-question-direct-apk`, commit `467fc3a9ec44af94bf45f0a877056eae22216779`.
+- Current candidate: `consolidation/0.4.0-master-candidate`, source blob `11baf71ba023b8427c6965eb76507b1096a50572` at the time of review.
+
+Preserved in the inspected source:
+- Dark theme, background `#101923`, teal seed `#71C7B2`, input fill `#1B2936`.
+- Main app bar structure, MyAI/SOUL title and Settings icon placement.
+- Chat column and list padding, 92 px animated SoulLine, painter colour/stroke/wave formula.
+- Chat status label, message alignment, bubble colours, corner radius, text size and width constraint.
+- Composer row, text field, send control, voice control and safe-area padding.
+
+Visible differences/additions confirmed in source:
+- A new pre-orientation reflection screen.
+- Orientation now has a curiosity follow-up stage and retry path.
+- Settings now includes the Thinking interface and fictional-memory offer switch.
+- Memory screen now separates factual and imagined memories, adds separate save actions and fictional-memory sharing.
+- Chat can display a fictional-memory offer card.
+- Thinking page added with Simple/Detailed display.
+- About/profile wording and version labels updated for Foundation 0.4.0 and module versions.
+
+**Important limitation:** This was a source-level comparison, not a rendered/pixel comparison. No matched screenshots or physical-device screenshots were available during this review. A4 must remain open until the 0.3.6 and 0.4.0 screens are captured at the same device resolution/scale and compared. The user's approved 0.3.6 visual baseline must not be changed to accommodate these new functions; any layout changes require explicit approval.
+
+No Flutter formatter, analyzer, tests, Android build or Xperia L3 run was performed as part of this Stage 1 review. No protected master or independent Brain/Personality master was changed or promoted.
