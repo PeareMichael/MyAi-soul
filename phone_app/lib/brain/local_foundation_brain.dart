@@ -13,11 +13,21 @@ typedef BrainTextGenerator = Future<String> Function(
 class LocalFoundationBrain implements BrainPort {
   LocalFoundationBrain({
     required this.generate,
+    this.onThinkingUpdate,
     FoundationBrainCore core = const FoundationBrainCore(),
   }) : _core = core;
 
   final BrainTextGenerator generate;
+  final void Function(BrainThinkingSnapshot snapshot)? onThinkingUpdate;
   final FoundationBrainCore _core;
+  BrainThinkingSnapshot? _lastThinking;
+
+  BrainThinkingSnapshot? get lastThinking => _lastThinking;
+
+  void _publishThinking(BrainThinkingSnapshot snapshot) {
+    _lastThinking = snapshot;
+    onThinkingUpdate?.call(snapshot);
+  }
   BodyModuleStatus _status = BodyModuleStatus.disconnected;
   bool _disposed = false;
 
@@ -46,12 +56,25 @@ class LocalFoundationBrain implements BrainPort {
       throw StateError('Brain must be initialized and active before responding.');
     }
     _status = BodyModuleStatus.busy;
+    _publishThinking(BrainThinkingSnapshot(
+      activity: 'Reviewing your message', userQuestion: userMessage,
+      retrievedMemories: const [], personalityContext: developingProfile,
+      evidence: const ['Current message', 'Recent conversation'],
+      uncertainty: const ['Unsupported personal details must remain uncertain.'], updatedAt: DateTime.now(),
+    ));
     try {
       final relevant = _core.retrieve(
         query: userMessage,
         memories: memories,
         limit: 8,
       );
+      final memoryNotes = relevant.map((m) => '${m.topic}: ${m.content}').toList();
+      _publishThinking(BrainThinkingSnapshot(
+        activity: 'Checking relevant memories and Personality context', userQuestion: userMessage,
+        retrievedMemories: memoryNotes, personalityContext: developingProfile,
+        evidence: [if (memoryNotes.isNotEmpty) 'Retrieved saved memories', if (memoryNotes.isEmpty) 'No relevant saved memories found', 'Current conversation'],
+        uncertainty: const ['An imagined memory is not an actual event.', 'Missing information must not be guessed.'], updatedAt: DateTime.now(),
+      ));
       final systemPrompt = _core.buildConversationSystemPrompt(
         developingProfile: developingProfile,
         relevantMemories: relevant,
@@ -72,6 +95,12 @@ class LocalFoundationBrain implements BrainPort {
       // Disposal may happen while the injected model is generating. Do not
       // publish a late reply from a Brain whose owner has already disposed it.
       if (_disposed) return;
+      _publishThinking(BrainThinkingSnapshot(
+        activity: 'Response ready', userQuestion: userMessage,
+        retrievedMemories: memoryNotes, personalityContext: developingProfile,
+        evidence: const ['Response based on the conversation and context shown above.'],
+        uncertainty: const ['The local model can make mistakes; verify important claims.', 'Fictional memories are never evidence of real events.'], updatedAt: DateTime.now(),
+      ));
       yield reply;
     } finally {
       // Never let an in-flight response resurrect a disposed Brain as ready.
