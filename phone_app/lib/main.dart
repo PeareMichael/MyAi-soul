@@ -14,6 +14,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'chat_reply.dart';
 import 'foundation_visual_spec.dart';
+import 'diagnostics/data_report.dart';
 import 'brain/local_foundation_brain.dart';
 import 'brain/brain_thinking_snapshot.dart';
 import 'body/body_ports.dart';
@@ -249,7 +250,7 @@ class FoundationHome extends StatefulWidget {
   State<FoundationHome> createState() => _FoundationHomeState();
 }
 
-class _FoundationHomeState extends State<FoundationHome> with SingleTickerProviderStateMixin {
+class _FoundationHomeState extends State<FoundationHome> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final store = LocalStore();
   late final BodyPersistencePort persistence = store;
   BrainThinkingSnapshot? thinkingSnapshot;
@@ -323,6 +324,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   int answered = 0;
   int userTurnCount = 0;
   List<Map<String, Object?>> diagnosticEvents = [];
+  DateTime sessionStartedAt = DateTime.now();
+  String? latestDataReportPath;
+  bool finalisingReport = false;
   String? error;
   String profile = 'Your personality will begin developing after orientation.';
   List<Map<String, Object?>> chatMessages = [];
@@ -334,12 +338,14 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     lineController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1250))..repeat();
     _start();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     lineController.dispose();
     answerController.dispose();
     chatController.dispose();
@@ -355,6 +361,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   Future<void> _start() async {
     try {
       await store.open();
+      final savedSessionStart = await store.getState('diagnostics_session_started_at');
+      sessionStartedAt = DateTime.tryParse(savedSessionStart ?? '') ?? DateTime.now();
+      await store.setState('diagnostics_session_started_at', sessionStartedAt.toUtc().toIso8601String());
       final a = await store.answers();
       final savedProfile = await store.getState('personality');
       simpleThinking = (await store.getState('thinking_detail_level')) != 'detailed';
@@ -389,6 +398,69 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     } catch (e) {
       await _recordDiagnostic('startup_error', 'Startup failed (${e.runtimeType}).');
       if (mounted) setState(() { error = 'Could not start local storage: $e'; ready = true; });
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      _finaliseDataReport(closeApp: false);
+    } else if (state == AppLifecycleState.resumed && store.db.isOpen) {
+      sessionStartedAt = DateTime.now();
+      store.setState('diagnostics_session_started_at', sessionStartedAt.toUtc().toIso8601String());
+      _recordDiagnostic('session_resumed', 'App session resumed.');
+    }
+  }
+
+  Future<void> _finaliseDataReport({required bool closeApp}) async {
+    if (finalisingReport || !store.db.isOpen) {
+      if (closeApp) SystemNavigator.pop();
+      return;
+    }
+    finalisingReport = true;
+    try {
+      final now = DateTime.now();
+      final events = await store.diagnostics(limit: 250);
+      final allEvents = await store.diagnostics(limit: 10000);
+      final builder = const DataReportBuilder();
+      final report = builder.build(
+        generatedAt: now,
+        sessionStartedAt: sessionStartedAt,
+        appVersion: '0.4.0+3',
+        platform: Platform.operatingSystem,
+        operatingSystemVersion: Platform.operatingSystemVersion,
+        modelLoaded: modelLoaded,
+        speechAvailable: speechAvailable,
+        databaseSchemaVersion: 4,
+        eventCount: allEvents.length,
+        events: events,
+        processRssBytes: ProcessInfo.currentRss,
+      );
+      final dir = await getApplicationDocumentsDirectory();
+      final reportsDir = Directory(p.join(dir.path, 'Diagnostics'));
+      final stamp = now.toUtc().toIso8601String().replaceAll(':', '').replaceAll('-', '').replaceAll('.', '');
+      final file = await writeDataReport(
+        directory: reportsDir,
+        fileName: 'myai-data-report-$stamp.json',
+        json: builder.encode(report),
+        summary: builder.summary(report),
+      );
+      latestDataReportPath = file.path;
+      await store.setState('diagnostics_last_report_path', file.path);
+      await store.setState('diagnostics_session_started_at', now.toUtc().toIso8601String());
+      sessionStartedAt = now;
+      await store.addDiagnostic('report_generated', 'Privacy-safe technical data report generated.');
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Data report saved: ${p.basename(file.path)}')),
+        );
+      }
+    } catch (e) {
+      await _recordDiagnostic('report_error', 'Data report generation failed (${e.runtimeType}).');
+    } finally {
+      finalisingReport = false;
+      if (closeApp) SystemNavigator.pop();
     }
   }
 
@@ -1086,6 +1158,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     if (page == 3) return _profilePage();
     if (page == 4) return _diagnosticsPage();
     if (page == 5) return _thinkingPage();
+    if (page == 6) return _dataReportPage();
     return ListView(padding: const EdgeInsets.all(18), children: [
       const Text('Settings', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
@@ -1106,7 +1179,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           onChanged: _setAutomaticImaginedMemoryOffers,
         ),
         const Divider(height: 1),
-        ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
+        ListTile(leading: const Icon(Icons.assessment_outlined), title: const Text('Data Report'), subtitle: const Text('Generate a technical report and close MyAI'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 6)),
+        const Divider(height: 1),
+        ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and diagnostic history'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
         const Divider(height: 1),
         const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI – The Foundation · 0.4.0')),
       ])),
@@ -1287,6 +1362,29 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
              ),
            ]),
         )),
+      ]);
+
+  Widget _dataReportPage() => ListView(padding: const EdgeInsets.all(18), children: [
+        TextButton.icon(onPressed: () => setState(() => page = 0), icon: const Icon(Icons.arrow_back), label: const Text('Back to settings')),
+        const Text('Data Report', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('MyAI records technical session information and saves a report when Android pauses or closes the app. Nothing is uploaded automatically.'),
+        const SizedBox(height: 12),
+        Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Each report contains app and Android versions, session duration, model and speech availability, database schema, process memory usage and a bounded timeline of technical event categories.'),
+          const SizedBox(height: 10),
+          const Text('It excludes conversation text, memories, personality profile, orientation answers, speech transcripts/audio, credentials and event details.'),
+          const SizedBox(height: 12),
+          Text(latestDataReportPath == null ? 'A report will be created when this session is finalised.' : 'Latest report: ${p.basename(latestDataReportPath!)}'),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: finalisingReport ? null : () => _finaliseDataReport(closeApp: true),
+            icon: const Icon(Icons.power_settings_new),
+            label: Text(finalisingReport ? 'Generating report…' : 'Generate report & close MyAI'),
+          ),
+          const SizedBox(height: 8),
+          const Text('The report is saved in MyAI’s private app storage. A later update will add a one-tap share/export action so you can attach it here.', style: TextStyle(color: Colors.white70)),
+        ]))),
       ]);
 
   Widget _diagnosticsPage() => ListView(padding: const EdgeInsets.all(18), children: [
