@@ -478,7 +478,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       final activePersonalityVersion = await store.getState('personality_generator_version');
       if (personalitySession.stage == PersonalitySessionStage.personality &&
           activePersonalityVersion != '0.0.1') {
-        await _createStartingProfile();
+        await bodyModules.personality.createStartingProfile();
         await _recordDiagnostic('personality_migration', 'Rebuilt the developing profile with Personality Generator 0.0.1 from the preserved 41-answer source.');
       }
     } catch (e) {
@@ -659,7 +659,6 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     setState(() { generating = true; error = null; });
     try {
       if (personalitySession.stage == PersonalitySessionStage.orientation) {
-        final question = orientationQuestions[personalitySession.orientationAnswers.length];
         personalitySession.submitOrientationAnswer(text);
         await bodyModules.personality.saveOrientationAnswer(personalitySession.orientationAnswers.length - 1, text);
         answered = personalitySession.orientationAnswers.length;
