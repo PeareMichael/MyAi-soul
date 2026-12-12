@@ -1,5 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
+
+import 'dart:convert';
+import 'dart:io';
 
 /// Privacy-safe, machine-readable session diagnostics.
 ///
@@ -124,4 +129,42 @@ Future<File> writeDataReport({
     rethrow;
   }
   return reportFile;
+}
+
+Future<File> createDataReportZip({
+  required Directory directory,
+  required String baseName,
+  required String json,
+  required String summary,
+}) async {
+  final jsonBytes = utf8.encode(json);
+  final summaryBytes = utf8.encode(summary);
+  final manifest = const JsonEncoder.withIndent('  ').convert({
+    'schema': 'myai.data-report-manifest.v1',
+    'files': {
+      'report.json': {
+        'size_bytes': jsonBytes.length,
+        'sha256': sha256.convert(jsonBytes).toString(),
+      },
+      'summary.txt': {
+        'size_bytes': summaryBytes.length,
+        'sha256': sha256.convert(summaryBytes).toString(),
+      },
+    },
+  });
+  final manifestBytes = utf8.encode(manifest);
+  final archive = Archive()
+    ..addFile(ArchiveFile('report.json', jsonBytes.length, jsonBytes))
+    ..addFile(ArchiveFile('summary.txt', summaryBytes.length, summaryBytes))
+    ..addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes));
+  final encoded = ZipEncoder().encode(archive);
+  if (encoded == null || encoded.isEmpty) {
+    throw const FileSystemException('The diagnostic ZIP could not be encoded.');
+  }
+  final file = File('${directory.path}/$baseName.zip');
+  if (await file.exists()) {
+    throw const FileSystemException('A diagnostic ZIP with this name already exists.');
+  }
+  await file.writeAsBytes(encoded, flush: true);
+  return file;
 }
