@@ -7,7 +7,7 @@ import 'foundation_brain_core.dart';
 /// The Brain owns prompt assembly and retrieval, not the model runtime.
 typedef BrainTextGenerator = Future<String> Function(
   List<ChatMessage> messages, {
-  int maxTokens,
+  required int maxTokens,
 });
 
 class LocalFoundationBrain implements BrainPort {
