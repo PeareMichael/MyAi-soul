@@ -60,7 +60,7 @@ class LocalFoundationBrain implements BrainPort {
       final reply = await generate([
         ChatMessage(role: 'system', content: systemPrompt),
         ...history,
-      ]);
+      ], maxTokens: 220);
       yield reply;
     } finally {
       _status = BodyModuleStatus.ready;
