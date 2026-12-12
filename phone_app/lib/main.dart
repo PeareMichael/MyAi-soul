@@ -963,17 +963,25 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         final labelled = processedRecord.contains('IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT')
             ? processedRecord
             : 'IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT. $processedRecord';
-        await persistence.saveImaginedMemory(topic, labelled);
+        await persistence.saveImaginedMemoryWithProvenance(
+          topic: topic,
+          rawSource: raw,
+          interpretedContent: labelled,
+        );
       } else {
-        await persistence.saveMemory(topic, processedRecord);
+        await persistence.saveMemoryWithProvenance(
+          topic: topic,
+          rawSource: raw,
+          interpretedContent: processedRecord,
+        );
       }
       memoryController.clear();
       topicController.clear();
       savedMemories = await store.memories();
       savedImaginedMemories = await store.imaginedMemories();
       await _recordDiagnostic('memory', imagined
-          ? 'Fictional information committed to the separate imagined-memory store.'
-          : 'New information interpreted by Personality and committed to factual Brain Memory.');
+          ? 'Fictional information and its original source committed to the separate imagined-memory/provenance stores.'
+          : 'Original source and Personality interpretation committed separately with factual Brain Memory.');
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) setState(() => error = 'Could not interpret and save this memory: $e');
