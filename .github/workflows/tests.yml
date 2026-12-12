@@ -2,7 +2,12 @@ name: Soul core and beta interface tests
 
 on:
   push:
-    branches: [main, "beta/**"]
+    branches:
+      - main
+      - "beta/**"
+      - "development/**"
+      - "integration/**"
+      - "consolidation/**"
   pull_request:
   workflow_dispatch:
 
