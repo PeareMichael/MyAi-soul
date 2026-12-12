@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'dart:ui' show Color;
+import 'package:flutter/painting.dart' show EdgeInsets, TextStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myai_foundation/foundation_visual_spec.dart';
 
