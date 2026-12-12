@@ -163,3 +163,13 @@ Validation still required:
 - Test the v2-to-v3 migration against a copy of an existing database containing both labelled and ordinary memories.
 - Confirm Memory screen behaviour and factual retrieval isolation on the Xperia L3.
 - Source changes are candidate-only; no master promotion.
+
+
+## Random fictional-memory sharing (2026-12-12)
+
+- Added a Memory-screen button, `Share a random fictional memory`, which selects one record at random from the dedicated imagined-memory table.
+- The selected story is posted into the user's chat as an assistant message and persisted in the conversation.
+- The shared text explicitly states that it is fictional and did not happen in real life.
+- The button is disabled when no imagined memories exist; the action also handles an empty store safely.
+- This action shares existing fictional records only; it does not fabricate a new personal event at share time.
+- Source-level fetch-back inspection performed. Flutter formatting, analysis, unit tests, Android build and device testing remain outstanding.
