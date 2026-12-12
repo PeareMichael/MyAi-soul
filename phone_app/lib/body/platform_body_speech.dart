@@ -112,10 +112,14 @@ class PlatformBodySpeech implements BodySpeechPort {
   Future<void> stopListening() => _recognizer.stop();
 
   @override
-  Future<void> speak(String text) => _synthesizer.speak(text);
+  Future<void> speak(String text) async {
+    await _synthesizer.speak(text);
+  }
 
   @override
-  Future<void> stopSpeaking() => _synthesizer.stop();
+  Future<void> stopSpeaking() async {
+    await _synthesizer.stop();
+  }
 
   Future<void> dispose() async {
     await _recognizer.stop();
