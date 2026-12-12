@@ -1248,7 +1248,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         for (final m in savedMemories) Card(child: ListTile(
           title: Text(m['topic'] as String),
           subtitle: Text(m['body'] as String),
-          trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
              IconButton(
                tooltip: 'View original source and interpretation',
                icon: const Icon(Icons.source_outlined),
@@ -1274,7 +1274,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           leading: const Icon(Icons.auto_awesome_outlined),
           title: Text(m['topic'] as String),
           subtitle: Text(m['body'] as String),
-          trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
              IconButton(
                tooltip: 'View original source and interpretation',
                icon: const Icon(Icons.source_outlined),
