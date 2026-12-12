@@ -275,3 +275,25 @@ No Flutter formatter, analyzer, tests, Android build or Xperia L3 run was perfor
 - Fix commits: `ca0d01b112bf2be1dfa094102f4ddb071ffa9bc3` and `35bbf6d8833e9bea8102b99750a0f4d6d65a4638`.
 - The workflow has not yet produced a run for the corrected HEAD; therefore the fix is not yet confirmed by CI. Tests and Android APK build remain unverified.
 - Next validation must rerun `flutter analyze`, `flutter test` and `flutter build apk --debug` on the corrected candidate before device installation.
+
+## Memory provenance implementation progress (2026-12-12)
+
+### A6 — preserve original source separately from Personality interpretation
+
+**Implementation added; automated and migration validation pending.**
+
+- Increased local SQLite schema from version 3 to version 4.
+- Added `memory_provenance`, a separate table storing memory type, memory row ID, original raw source, Personality-interpreted content, source availability status and timestamp.
+- Factual and imagined Memory writes now save the source and interpretation in one SQLite transaction alongside their respective Memory record.
+- Deleting a factual or imagined Memory also deletes its matching provenance record in the same transaction.
+- Added `BodyMemoryProvenance` and extended `BodyPersistencePort` with provenance save/load operations.
+- Added a Memory detail action to inspect original source and Personality interpretation separately.
+- Existing v3 records are migrated with `source_status = legacy_source_unavailable`; their raw source remains empty. MyAI explicitly reports that old source text was not retained and does not attempt to reconstruct it.
+- Added `phone_app/test/memory_provenance_test.dart` for new-source separation and honest legacy-source status.
+
+### Validation still required
+- Check the latest CI run for Dart analysis, all Flutter tests and Android debug APK build.
+- Test a copy of a real v3 database through the v4 migration, including factual and imagined records.
+- Verify that new factual and imagined saves create matching provenance rows and deletion removes them.
+- Inspect the provenance dialog and confirm factual Brain retrieval still receives only factual Memory content.
+- No Xperia L3 test or master promotion has occurred.
