@@ -255,3 +255,23 @@ Visible differences/additions confirmed in source:
 **Important limitation:** This was a source-level comparison, not a rendered/pixel comparison. No matched screenshots or physical-device screenshots were available during this review. A4 must remain open until the 0.3.6 and 0.4.0 screens are captured at the same device resolution/scale and compared. The user's approved 0.3.6 visual baseline must not be changed to accommodate these new functions; any layout changes require explicit approval.
 
 No Flutter formatter, analyzer, tests, Android build or Xperia L3 run was performed as part of this Stage 1 review. No protected master or independent Brain/Personality master was changed or promoted.
+
+## Visual alignment and first automated validation attempt (2026-12-12)
+
+### Interface alignment
+- Used approved Foundation 0.3.6 source as the reference; no screenshot was required to continue source-level alignment.
+- Kept the original chat app bar, theme colours, message bubble styling, SoulLine dimensions/animation, composer controls and safe-area padding.
+- Moved the fictional-memory offer card into the scrollable chat content so it does not take a separate strip below the message list or displace the original composer.
+- New Thinking, Memory and Settings features remain inside the app's existing navigation/settings structure.
+- This is source-level alignment only. Without matched renders, pixel-perfect equivalence is not claimed.
+
+### CI attempt and correction
+- Android workflow was enabled for `consolidation/**`.
+- First run: `49000763120`, candidate commit `e8568f322136c89941fd9f55e1bd272054701fc2`.
+- `flutter pub get` succeeded.
+- `flutter analyze` failed on three errors in `lib/brain/local_foundation_brain.dart`: the `ChatMessage` type was not imported. It also reported one redundant import in `main.dart` and non-blocking speech API deprecation infos.
+- Corrected the Brain adapter to import `ChatMessage` from `llama_flutter_android` and removed the unused `chat_reply.dart` import.
+- Removed the redundant `shared/module_data.dart` import from `main.dart`.
+- Fix commits: `ca0d01b112bf2be1dfa094102f4ddb071ffa9bc3` and `35bbf6d8833e9bea8102b99750a0f4d6d65a4638`.
+- The workflow has not yet produced a run for the corrected HEAD; therefore the fix is not yet confirmed by CI. Tests and Android APK build remain unverified.
+- Next validation must rerun `flutter analyze`, `flutter test` and `flutter build apk --debug` on the corrected candidate before device installation.
