@@ -1393,24 +1393,23 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         TextButton.icon(onPressed: () => setState(() => page = 1), icon: const Icon(Icons.arrow_back), label: const Text('Back to settings')),
         const Text('Data Report', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
-        const Text('MyAI records a bounded history of technical events on this phone. Reports are prepared locally and are never uploaded automatically.'),
+        const Text('MyAI records a bounded history of technical events on this phone. Reports are prepared locally and are never uploaded automatically. Conversation text, answers, memories and personality content are not included.'),
         const SizedBox(height: 14),
         Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Model loaded: ${modelLoaded ? 'Yes' : 'No'}'),
-          Text('Orientation: $answered / ${orientationQuestions.length}'),
-          Text('Saved diagnostic events: ${diagnosticEvents.length}'),
-          Text('Stored chat messages: ${chatMessages.length}'),
+          Text('Technical events in this session: ${diagnosticEventBuffer.length}'),
           const SizedBox(height: 12),
           FilledButton.icon(onPressed: _copyDiagnosticReport, icon: const Icon(Icons.copy), label: const Text('Copy privacy-safe Data Report')),
         ]))),
         const SizedBox(height: 12),
-        const Text('Recent events', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const Text('Recent technical events', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
-        if (diagnosticEvents.isEmpty) const Text('No events recorded yet.'),
-        for (final event in diagnosticEvents.take(40)) Card(child: ListTile(
+        if (diagnosticEventBuffer.length == 0) const Text('No technical events recorded yet.'),
+        for (final event in diagnosticEventBuffer.snapshot().reversed.take(40)) Card(child: ListTile(
           dense: true,
-          title: Text('[${event['category']}] ${event['detail']}'),
-          subtitle: Text(event['created_at'] as String),
+          title: Text('${event.subsystem} · ${event.code}'),
+          subtitle: Text('${event.outcome} · ${event.timestamp.toLocal()}'),
+          trailing: event.durationMs == null ? null : Text('${event.durationMs} ms'),
         )),
       ]);
 
