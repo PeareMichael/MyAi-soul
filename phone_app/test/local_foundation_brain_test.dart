@@ -111,6 +111,24 @@ void main() {
     await brain.dispose();
   });
 
+
+  test('retrieved imagined memories are explicitly marked as fiction in the prompt', () {
+    const core = FoundationBrainCore();
+    final prompt = core.buildConversationSystemPrompt(
+      developingProfile: '',
+      relevantMemories: [
+        BodyMemory(
+          id: 9,
+          topic: 'Story idea',
+          content: 'IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT. A made-up adventure.',
+          createdAt: DateTime.utc(2026),
+        ),
+      ],
+    );
+    expect(prompt, contains('IMAGINED / FICTIONAL MEMORY — NOT EVIDENCE OF A REAL EVENT'));
+    expect(prompt, contains('treat it only as fiction'));
+  });
+
   test('conversation prompt preserves unknown-answer and memory grounding rules', () {
     const core = FoundationBrainCore();
     final prompt = core.buildConversationSystemPrompt(
