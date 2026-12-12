@@ -1072,17 +1072,17 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
                 ),
               ),
             if (generating) const Padding(padding: EdgeInsets.all(10), child: Text('Thinking…', style: TextStyle(color: Colors.tealAccent))),
+            if (pendingImaginedMemoryOffer && savedImaginedMemories.isNotEmpty)
+              Card(margin: const EdgeInsets.fromLTRB(0, 8, 0, 8), child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('I have a little fictional memory to share. Would you like to hear it?', style: TextStyle(fontSize: 14)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  TextButton.icon(onPressed: _shareRandomImaginedMemory, icon: const Icon(Icons.auto_awesome), label: const Text('Share one')),
+                  TextButton(onPressed: () => setState(() => pendingImaginedMemoryOffer = false), child: const Text('Not now')),
+                ]),
+              ]))),
           ],
         )),
-        if (pendingImaginedMemoryOffer && savedImaginedMemories.isNotEmpty)
-          Card(margin: const EdgeInsets.fromLTRB(12, 4, 12, 8), child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('I have a little fictional memory to share. Would you like to hear it?', style: TextStyle(fontSize: 14)),
-            const SizedBox(height: 8),
-            Row(children: [
-              TextButton.icon(onPressed: _shareRandomImaginedMemory, icon: const Icon(Icons.auto_awesome), label: const Text('Share one')),
-              TextButton(onPressed: () => setState(() => pendingImaginedMemoryOffer = false), child: const Text('Not now')),
-            ]),
-          ]))),
         if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.orangeAccent))),
         SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 10), child: Row(children: [
           Expanded(child: TextField(controller: chatController, minLines: 1, maxLines: 2, textInputAction: TextInputAction.send, onSubmitted: (_) => _sendMessage(), decoration: const InputDecoration(hintText: 'Talk to MyAI…'))),
