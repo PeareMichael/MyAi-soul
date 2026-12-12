@@ -1,3 +1,7 @@
+// The speech_to_text 7.3 API still exposes these supported legacy parameters.
+// Keep the adapter compatible while the upstream options API is unavailable.
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -96,11 +100,9 @@ class PlatformBodySpeech implements BodySpeechPort {
       throw StateError('Android speech recognition is unavailable.');
     }
     await _recognizer.listen(
-      options: stt.SpeechListenOptions(
-        localeId: 'en_GB',
-        listenFor: const Duration(seconds: 45),
-        pauseFor: const Duration(seconds: 3),
-      ),
+      localeId: 'en_GB',
+      listenFor: const Duration(seconds: 45),
+      pauseFor: const Duration(seconds: 3),
       onResult: (result) {
         final transcript = result.recognizedWords.trim();
         if (result.finalResult && transcript.isNotEmpty) {
