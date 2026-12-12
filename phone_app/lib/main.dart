@@ -93,7 +93,10 @@ class LocalStore implements BodyPersistencePort {
   Future<void> setState(String key, String value) => db.insert('state', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
   Future<void> addAnswer(int id, String question, String answer) => db.insert('answers', {'id': id, 'question': question, 'answer': answer});
   Future<void> addMemory(String topic, String body) => db.insert('memories', {'topic': topic, 'body': body, 'created_at': DateTime.now().toIso8601String()});
-  Future<void> deleteMemory(int id) => db.delete('memories', where: 'id=?', whereArgs: [id]);
+  @override
+  Future<void> deleteMemory(int id) async {
+    await db.delete('memories', where: 'id=?', whereArgs: [id]);
+  }
   Future<void> addMessage(String role, String body) => db.insert('messages', {'role': role, 'body': body, 'created_at': DateTime.now().toIso8601String()});
   Future<void> addDiagnostic(String category, String detail) => db.insert('diagnostics', {'category': category, 'detail': detail, 'created_at': DateTime.now().toIso8601String()});
   Future<List<Map<String, Object?>>> diagnostics({int limit = 60}) => db.query('diagnostics', orderBy: 'id DESC', limit: limit);
@@ -129,10 +132,6 @@ class LocalStore implements BodyPersistencePort {
   Future<void> saveMemory(String topic, String content) =>
       addMemory(topic, content);
 
-  @override
-  Future<void> deleteMemory(int id) async {
-    await db.delete('memories', where: 'id=?', whereArgs: [id]);
-  }
 }
 
 void main() => runApp(const MyAiApp());
