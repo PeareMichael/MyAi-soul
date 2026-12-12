@@ -18,6 +18,7 @@ import 'brain/local_foundation_brain.dart';
 import 'brain/brain_thinking_snapshot.dart';
 import 'body/body_ports.dart';
 import 'body/platform_body_speech.dart';
+import 'personality/local_personality_generator.dart';
 import 'package:myai_personality_generator/myai_personality_generator.dart';
 
 const modelName = 'SmolLM2-360M-Instruct-Q4_K_M.gguf';
@@ -229,6 +230,24 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     },
   );
   late final BodySpeechPort speech = platformSpeech;
+  late final PersonalityGeneratorPort personalityPort = LocalPersonalityGenerator(
+    orientationQuestions: orientationQuestions,
+    saveReflection: (answer) => store.setState('pre_orientation_reflection', answer),
+    saveOrientationAnswer: (index, answer) => store.addAnswer(index, orientationQuestions[index], answer),
+    loadProfile: () => store.getState('personality'),
+    createProfile: _createStartingProfileImplementation,
+    refreshProfile: ({required recentConversation, required memories}) =>
+        _refreshPersonalityImplementation(
+          recentConversation: recentConversation,
+          memories: memories,
+        ),
+  );
+  late final FoundationBodyModules bodyModules = FoundationBodyModules(
+    brain: brainPort,
+    personality: personalityPort,
+    persistence: persistence,
+    speech: speech,
+  );
   final answerController = TextEditingController();
   final chatController = TextEditingController();
   final memoryController = TextEditingController();
@@ -494,7 +513,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     if (text.isEmpty || generating || preOrientationAnswer != null) return;
     setState(() { generating = true; error = null; });
     try {
-      await store.setState('pre_orientation_reflection', text);
+      await bodyModules.personality.savePreOrientationReflection(text);
       personalitySession.preliminaryAnswer = PersonalityAnswer(question: preOrientationQuestion, answer: text);
       await _savePersonalitySession();
       preOrientationAnswer = text;
@@ -642,7 +661,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       if (personalitySession.stage == PersonalitySessionStage.orientation) {
         final question = orientationQuestions[personalitySession.orientationAnswers.length];
         personalitySession.submitOrientationAnswer(text);
-        await store.addAnswer(personalitySession.orientationAnswers.length - 1, question, text);
+        await bodyModules.personality.saveOrientationAnswer(personalitySession.orientationAnswers.length - 1, text);
         answered = personalitySession.orientationAnswers.length;
         await _savePersonalitySession();
         await _prepareCuriosityQuestion();
@@ -652,7 +671,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         await _savePersonalitySession();
         await _recordDiagnostic('curiosity', 'Curiosity follow-up ' + personalitySession.curiosityExchanges.length.toString() + '/20 saved.');
         if (personalitySession.stage == PersonalitySessionStage.personality) {
-          await _createStartingProfile();
+          await bodyModules.personality.createStartingProfile();
           if (mounted) setState(() => page = 1);
         } else {
           await _prepareCuriosityQuestion();
@@ -669,7 +688,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     }
   }
 
-  Future<void> _createStartingProfile() async {
+  Future<String> _createStartingProfileImplementation() async {
     final source = personalitySession.buildSource(createdAt: DateTime.now());
     await store.setState('personality_source_data_0_0_1', jsonEncode(source.toJson()));
     await store.setState('personality_generator_version', '0.0.1');
@@ -682,6 +701,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     await store.setState('personality_core_0_0_1', profile);
     await store.setState('personality', profile);
     await _recordDiagnostic('personality', 'Personality Generator 0.0.1 core created from all 41 source Q&A pairs.');
+    return profile;
   }
 
   Future<String> _generateChatReply(List<ChatMessage> messages, {int maxTokens = 220}) async {
@@ -774,8 +794,21 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   }
 
   Future<void> _refreshPersonality() async {
-    final memories = await store.memories();
-    final recent = await store.messages(limit: 10);
+    final recentRows = await store.messages(limit: 10);
+    final recentConversation = recentRows.reversed.map((message) => BodyChatMessage(
+      role: message['role'] as String,
+      content: message['body'] as String,
+    )).toList();
+    await bodyModules.personality.refreshDevelopingProfile(
+      recentConversation: recentConversation,
+      memories: await persistence.loadMemories(),
+    );
+  }
+
+  Future<String> _refreshPersonalityImplementation({
+    required List<BodyChatMessage> recentConversation,
+    required List<BodyMemory> memories,
+  }) async {
     final immutableSource = await store.getState('personality_source_data_0_0_1') ??
         await store.getState('personality_source_data_0_0_0');
     // Stage 1: Brain prepares the raw recent experience for Personality.
@@ -784,10 +817,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     // processed Memory. Keep the immutable 41-answer source untouched.
     final experiencePrompt = brain.buildExperienceInterpretationPrompt(
       developingProfile: profile,
-      recentConversation: recent.reversed.map((m) => BodyChatMessage(
-        role: m['role'] as String,
-        content: m['body'] as String,
-      )).toList(),
+      recentConversation: recentConversation,
     );
     final interpretedExperience = await _generate([
       ChatMessage(
@@ -796,15 +826,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       ),
       ChatMessage(role: 'user', content: experiencePrompt),
     ], maxTokens: 240);
-    final brainMemories = memories.map((m) => BodyMemory(
-      id: m['id'] as int,
-      topic: m['topic'] as String,
-      content: m['body'] as String,
-      createdAt: DateTime.tryParse(m['created_at'] as String? ?? '') ??
-          DateTime.fromMillisecondsSinceEpoch(0),
-    )).toList();
-    final retrievalQuery = recent.reversed
-        .map((m) => m['body'] as String)
+    final brainMemories = memories;
+    final retrievalQuery = recentConversation
+        .map((message) => message.content)
         .join(' ');
     final relevantMemories = brain.retrieve(
       query: retrievalQuery,
@@ -825,6 +849,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     await store.setState('personality_core_0_0_1', profile);
     await store.setState('personality', profile);
     if (mounted) setState(() {});
+    return profile;
   }
 
   Future<void> _deleteMemory(int id) async {
