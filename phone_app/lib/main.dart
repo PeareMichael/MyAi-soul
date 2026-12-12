@@ -167,10 +167,11 @@ class FoundationHome extends StatefulWidget {
 
 class _FoundationHomeState extends State<FoundationHome> with SingleTickerProviderStateMixin {
   final store = LocalStore();
+  late final BodyPersistencePort persistence = store;
   final brain = const FoundationBrainCore();
   PersonalityGeneratorSession personalitySession = PersonalityGeneratorSession();
   final controller = LlamaController();
-  late final PlatformBodySpeech speech = PlatformBodySpeech(
+  late final PlatformBodySpeech platformSpeech = PlatformBodySpeech(
     onStatus: (status) {
       if ((status == 'notListening' || status == 'done') && mounted) {
         setState(() => listening = false);
@@ -185,6 +186,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       });
     },
   );
+  late final BodySpeechPort speech = platformSpeech;
   final answerController = TextEditingController();
   final chatController = TextEditingController();
   final memoryController = TextEditingController();
@@ -229,7 +231,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     memoryController.dispose();
     topicController.dispose();
     scrollController.dispose();
-    speech.dispose();
+    platformSpeech.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -250,7 +252,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       await _recordDiagnostic('app', 'App opened; local database ready.');
       answered = personalitySession.orientationAnswers.length;
       userTurnCount = chatMessages.where((m) => m['role'] == 'user').length;
-      await speech.configureUkVoice(
+      await platformSpeech.configureUkVoice(
         loadSavedVoice: () => store.getState('tts_voice'),
         saveVoice: (encodedVoice) => store.setState('tts_voice', encodedVoice),
       );
@@ -659,7 +661,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final text = chatController.text.trim();
     if (text.isEmpty || generating) return;
     chatController.clear();
-    await store.addMessage('user', text);
+    await persistence.saveMessage(BodyChatMessage(role: 'user', content: text));
     setState(() {
       chatMessages.add({'role': 'user', 'body': text});
       generating = true;
@@ -683,7 +685,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       }
       final reply = greetingReply(text) ?? await _generateChatReply(messages);
       await _recordDiagnostic('chat_success', 'Text chat reply generated successfully.');
-      await store.addMessage('assistant', reply);
+      await persistence.saveMessage(BodyChatMessage(role: 'assistant', content: reply));
       if (mounted) setState(() => chatMessages.add({'role': 'assistant', 'body': reply}));
       if (voiceMode) await _speakReply(reply);
       userTurnCount++;
