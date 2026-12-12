@@ -123,14 +123,15 @@ Validation status: source changes were fetched back from GitHub and key integrat
 
 Further static review of the Brain and Thinking interface found and corrected:
 
-- Thinking-interface listener failures could previously escape the callback and interrupt response generation. The Brain now isolates listener exceptions; the latest snapshot remains readable and inference continues.
+- Thinking-interface listener failures are isolated from response generation; the latest snapshot remains readable and inference continues.
+- Memory retrieval now includes up to four recent user messages, improving retrieval for short follow-up questions; a regression test covers this.
 - The Brain grounding regression test still expected obsolete wording from the earlier prompt. Updated it to assert the current grounding rule and mandatory imagined-memory label.
 - Retrieved Memory entries containing the exact imagined-memory label are now explicitly identified in the conversation prompt as fiction, not evidence of real user events. Added a regression test for this separation.
 - Added a regression test confirming a failing Thinking listener does not interrupt a response or leave the Brain busy.
 
 Static review observations still open:
 - Retrieval remains deterministic lexical overlap, not semantic retrieval. It can miss relevant memories phrased with different vocabulary.
-- The Brain currently searches using the latest user message only, rather than combining it with relevant preceding conversational context. Pronouns and follow-up references may therefore retrieve poorly.
+- The Brain now combines up to the four most recent user messages for retrieval, so short follow-up questions can use the preceding topic. This is covered by a new regression test, which remains unexecuted.
 - Memory provenance and separate structured factual/imagined-memory storage remain unfinished at the BODY/database layer. Prompt-level labelling reduces confusion but is not a substitute for structured provenance.
 - Thinking snapshots report observable stages and context; they are not a faithful trace of hidden model reasoning.
 - No Flutter test, Dart analyzer, formatter, Android build or physical-device run has been performed. Added tests remain unexecuted.
@@ -142,3 +143,6 @@ Latest follow-up commits:
 - Test imagined-memory retrieval separation: `acf9928084fc2422e5ffd3781797a8ac5f5ce4b7`
 
 All work remains on the isolated candidate branch. No protected master or independent module master has been changed or promoted.
+
+- Recent-context retrieval implementation: `718a446571b490bc33a6c12f9fdcb153787240a0`
+- Follow-up retrieval regression test: `883a40462e53cfc78955a7adcecf4ab7afdd844e`
