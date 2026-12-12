@@ -944,6 +944,60 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     if (mounted) setState(() {});
   }
 
+  Future<void> _showMemoryProvenance({
+    required String memoryType,
+    required int memoryId,
+  }) async {
+    final record = await bodyModules.persistence.loadMemoryProvenance(
+      memoryType: memoryType,
+      memoryId: memoryId,
+    );
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(memoryType == 'imagined'
+            ? 'Fiction source and interpretation'
+            : 'Original source and interpretation'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('ORIGINAL SOURCE',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Text(record == null
+                  ? 'No provenance record is available.'
+                  : record.hasOriginalSource
+                      ? record.rawSource
+                      : 'The original source was not retained by the older version of MyAI.'),
+              const SizedBox(height: 16),
+              const Text('PERSONALITY INTERPRETATION',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Text(record?.interpretedContent ??
+                  'No interpretation record is available.'),
+              if (record != null && !record.hasOriginalSource) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Legacy record: original source unavailable. MyAI has not reconstructed or guessed it.',
+                  style: TextStyle(color: Colors.orangeAccent),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _saveMemory({bool imagined = false}) async {
     final raw = memoryController.text.trim();
     if (raw.isEmpty || generating) return;
@@ -1194,11 +1248,18 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         for (final m in savedMemories) Card(child: ListTile(
           title: Text(m['topic'] as String),
           subtitle: Text(m['body'] as String),
-          trailing: IconButton(
-            tooltip: 'Delete memory',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () => _deleteMemory(m['id'] as int),
-          ),
+          trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+             IconButton(
+               tooltip: 'View original source and interpretation',
+               icon: const Icon(Icons.source_outlined),
+               onPressed: () => _showMemoryProvenance(memoryType: 'factual', memoryId: m['id'] as int),
+             ),
+             IconButton(
+               tooltip: 'Delete memory',
+               icon: const Icon(Icons.delete_outline),
+               onPressed: () => _deleteMemory(m['id'] as int),
+             ),
+           ]),
         )),
         const SizedBox(height: 18),
         const Text('Imagined memories', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -1213,7 +1274,18 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           leading: const Icon(Icons.auto_awesome_outlined),
           title: Text(m['topic'] as String),
           subtitle: Text(m['body'] as String),
-          trailing: IconButton(tooltip: 'Delete imagined memory', icon: const Icon(Icons.delete_outline), onPressed: () => _deleteImaginedMemory(m['id'] as int)),
+          trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+             IconButton(
+               tooltip: 'View original source and interpretation',
+               icon: const Icon(Icons.source_outlined),
+               onPressed: () => _showMemoryProvenance(memoryType: 'imagined', memoryId: m['id'] as int),
+             ),
+             IconButton(
+               tooltip: 'Delete imagined memory',
+               icon: const Icon(Icons.delete_outline),
+               onPressed: () => _deleteImaginedMemory(m['id'] as int),
+             ),
+           ]),
         )),
       ]);
 
