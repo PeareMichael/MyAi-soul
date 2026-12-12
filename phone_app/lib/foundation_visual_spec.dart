@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'dart:ui' show Color;
+import 'package:flutter/painting.dart' show EdgeInsets, TextStyle;
 
 /// Locked visual contract copied from the approved Foundation 0.3.6 UI.
 /// New versions should use these values for the existing chat surface.
