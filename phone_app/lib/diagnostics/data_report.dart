@@ -33,6 +33,8 @@ class DataReportBuilder {
       return <String, Object?>{
         'category': _safeCategory(category),
         'timestamp': createdAt is String ? createdAt : null,
+        'severity': _safeSeverity(event['severity']),
+        'duration_ms': event['duration_ms'] is int ? event['duration_ms'] : null,
       };
     }).toList(growable: false);
 
@@ -93,6 +95,11 @@ class DataReportBuilder {
       '',
       'Privacy: technical metadata only. No conversations, memories, personality profile, orientation answers, speech content, or event detail is included.',
     ].join('\n');
+  }
+
+  String _safeSeverity(Object? value) {
+    const allowed = {'debug', 'info', 'warning', 'error'};
+    return value is String && allowed.contains(value) ? value : 'info';
   }
 
   String _safeCategory(Object? value) {
