@@ -101,3 +101,19 @@ Verification status:
 - Changes are committed to the candidate branch only.
 - Flutter tests, Dart analysis and Android build have not been run in this environment. The new tests are added but are not yet confirmed passing.
 - No protected Foundation master, independent Brain master or Personality master was modified or promoted.
+
+
+## Thinking interface and imagined-memory handling (2026-12-12)
+
+Implemented on the isolated `consolidation/0.4.0-master-candidate` branch:
+
+- Added a user-facing **MyAI thinking** page under Settings.
+- Added **Simple** and **Detailed** display modes. The selection is persisted locally in the existing state store.
+- Simple mode gives a short plain-English explanation of the processing stages and whether relevant memories were found.
+- Detailed mode displays the current activity, message being handled, retrieved memories, developing Personality context, evidence summary and uncertainty/limits.
+- Added a structured `BrainThinkingSnapshot` model and Brain callback so the UI receives observable activity summaries during response preparation.
+- The interface explicitly explains that it shows a user-facing process summary, not private hidden reasoning.
+- Updated Brain and Memory interpretation instructions to permit imagined personal memories only when explicitly requested, with the mandatory label **IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT**. They must never be represented later as real-life events.
+- Updated Memory screen wording to explain this distinction.
+
+Validation status: source changes were fetched back from GitHub and key integration markers checked. Flutter formatting, Dart analysis, unit tests, Android build and Xperia L3 device testing have **not** been run. This remains candidate-branch work only; no master promotion has occurred.
