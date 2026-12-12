@@ -70,8 +70,20 @@ class LocalFoundationBrain implements BrainPort {
       uncertainty: const ['Unsupported personal details must remain uncertain.'], updatedAt: DateTime.now(),
     ));
     try {
+      // Use a small window of the user's recent messages so follow-ups such
+      // as 'what about that?' can still retrieve the subject discussed above.
+      final recentUserContext = conversation
+          .where((message) => message.role == 'user')
+          .map((message) => message.content)
+          .toList();
+      if (recentUserContext.isEmpty || recentUserContext.last != userMessage) {
+        recentUserContext.add(userMessage);
+      }
+      final retrievalQuery = recentUserContext.length > 4
+          ? recentUserContext.sublist(recentUserContext.length - 4).join(' ')
+          : recentUserContext.join(' ');
       final relevant = _core.retrieve(
-        query: userMessage,
+        query: retrievalQuery,
         memories: memories,
         limit: 8,
       );
