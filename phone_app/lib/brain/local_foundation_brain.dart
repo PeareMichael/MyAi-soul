@@ -27,7 +27,13 @@ class LocalFoundationBrain implements BrainPort {
 
   void _publishThinking(BrainThinkingSnapshot snapshot) {
     _lastThinking = snapshot;
-    onThinkingUpdate?.call(snapshot);
+    // Observability must never break the actual Brain response lifecycle.
+    // A UI listener failure is isolated from inference and module status.
+    try {
+      onThinkingUpdate?.call(snapshot);
+    } catch (_) {
+      // The latest snapshot remains available through lastThinking.
+    }
   }
   BodyModuleStatus _status = BodyModuleStatus.disconnected;
   bool _disposed = false;
