@@ -17,6 +17,7 @@ import 'foundation_visual_spec.dart';
 import 'brain/local_foundation_brain.dart';
 import 'brain/brain_thinking_snapshot.dart';
 import 'body/body_ports.dart';
+import 'diagnostics/diagnostic_event.dart';
 import 'body/platform_body_speech.dart';
 import 'personality/local_personality_generator.dart';
 import 'package:myai_personality_generator/myai_personality_generator.dart';
@@ -69,7 +70,7 @@ class LocalStore implements BodyPersistencePort {
     final dir = await getApplicationDocumentsDirectory();
     db = await openDatabase(
       p.join(dir.path, 'myai_foundation_003.db'),
-      version: 4,
+      version: 5,
       onCreate: (d, version) async {
         await d.execute('CREATE TABLE answers (id INTEGER PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL)');
         await d.execute('CREATE TABLE memories (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
@@ -78,6 +79,7 @@ class LocalStore implements BodyPersistencePort {
         await d.execute('CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
         await d.execute('CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
         await d.execute('CREATE TABLE diagnostics (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL)');
+        await d.execute('CREATE TABLE diagnostic_events (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, timestamp TEXT NOT NULL, subsystem TEXT NOT NULL, code TEXT NOT NULL, outcome TEXT NOT NULL, duration_ms INTEGER, error_type TEXT)');
       },
       onUpgrade: (d, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -87,6 +89,9 @@ class LocalStore implements BodyPersistencePort {
           await d.execute('CREATE TABLE imagined_memories (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
           await d.execute("INSERT INTO imagined_memories (topic, body, created_at) SELECT topic, body, created_at FROM memories WHERE body LIKE '%IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT%'");
           await d.execute("DELETE FROM memories WHERE body LIKE '%IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT%'");
+        }
+        if (oldVersion < 5) {
+          await d.execute('CREATE TABLE diagnostic_events (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, timestamp TEXT NOT NULL, subsystem TEXT NOT NULL, code TEXT NOT NULL, outcome TEXT NOT NULL, duration_ms INTEGER, error_type TEXT)');
         }
         if (oldVersion < 4) {
           await d.execute('CREATE TABLE memory_provenance (id INTEGER PRIMARY KEY AUTOINCREMENT, memory_type TEXT NOT NULL, memory_id INTEGER NOT NULL, raw_source TEXT NOT NULL, interpreted_content TEXT NOT NULL, source_status TEXT NOT NULL, created_at TEXT NOT NULL)');
@@ -126,6 +131,22 @@ class LocalStore implements BodyPersistencePort {
   Future<void> addMessage(String role, String body) => db.insert('messages', {'role': role, 'body': body, 'created_at': DateTime.now().toIso8601String()});
   Future<void> addDiagnostic(String category, String detail) => db.insert('diagnostics', {'category': category, 'detail': detail, 'created_at': DateTime.now().toIso8601String()});
   Future<List<Map<String, Object?>>> diagnostics({int limit = 60}) => db.query('diagnostics', orderBy: 'id DESC', limit: limit);
+  Future<void> addDiagnosticEvent(String sessionId, DiagnosticEvent event) async {
+    await db.insert('diagnostic_events', {
+      'session_id': sessionId,
+      'timestamp': event.timestamp.toUtc().toIso8601String(),
+      'subsystem': event.subsystem,
+      'code': event.code,
+      'outcome': event.outcome,
+      'duration_ms': event.durationMs,
+      'error_type': event.errorType,
+    });
+    await db.rawDelete('DELETE FROM diagnostic_events WHERE id NOT IN (SELECT id FROM diagnostic_events ORDER BY id DESC LIMIT 500)');
+  }
+
+  Future<List<Map<String, Object?>>> diagnosticEventRows({int limit = 500}) =>
+      db.query('diagnostic_events', orderBy: 'id DESC', limit: limit);
+
 
   // BodyPersistencePort adapter: convert the existing SQLite records into
   // module-neutral BODY data without exposing the database schema.
@@ -323,6 +344,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   int answered = 0;
   int userTurnCount = 0;
   List<Map<String, Object?>> diagnosticEvents = [];
+  late String diagnosticSessionId;
+  final DiagnosticEventBuffer diagnosticEventBuffer = DiagnosticEventBuffer(maxEvents: 500);
   String? error;
   String profile = 'Your personality will begin developing after orientation.';
   List<Map<String, Object?>> chatMessages = [];
@@ -355,6 +378,18 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   Future<void> _start() async {
     try {
       await store.open();
+      final previousSession = await store.getState('diagnostic_active_session_id');
+      if (previousSession != null && previousSession.isNotEmpty) {
+        await store.addDiagnosticEvent(previousSession, DiagnosticEvent(
+          timestamp: DateTime.now(),
+          subsystem: 'app',
+          code: 'session_interrupted',
+          outcome: 'interrupted',
+        ));
+      }
+      diagnosticSessionId = DateTime.now().microsecondsSinceEpoch.toString();
+      await store.setState('diagnostic_active_session_id', diagnosticSessionId);
+      await _recordTechnicalEvent('app', 'session_started', 'started');
       final a = await store.answers();
       final savedProfile = await store.getState('personality');
       simpleThinking = (await store.getState('thinking_detail_level')) != 'detailed';
@@ -392,9 +427,44 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     }
   }
 
+  Future<void> _recordTechnicalEvent(String subsystem, String code, String outcome,
+      {int? durationMs, String? errorType}) async {
+    try {
+      final event = DiagnosticEvent(
+        timestamp: DateTime.now(),
+        subsystem: subsystem,
+        code: code,
+        outcome: outcome,
+        durationMs: durationMs,
+        errorType: errorType,
+      );
+      diagnosticEventBuffer.add(event);
+      await store.addDiagnosticEvent(diagnosticSessionId, event);
+    } catch (_) {
+      // Diagnostic capture is best-effort and must never block MyAI.
+    }
+  }
+
   Future<void> _recordDiagnostic(String category, String detail) async {
     try {
       await store.addDiagnostic(category, detail);
+      final safeEvent = switch (category) {
+        'app' => ('app', 'app_ready', 'success'),
+        'startup_error' => ('app', 'app_error', 'failure'),
+        'model' => ('model', 'model_load_completed', 'success'),
+        'model_load_error' => ('model', 'model_load_failed', 'failure'),
+        'memory' => ('memory', 'memory_write_completed', 'success'),
+        'speech_error' => ('speech', 'speech_failed', 'failure'),
+        'voice' => ('speech', 'speech_started', 'started'),
+        'tts_error' => ('tts', 'tts_failed', 'failure'),
+        'voice_reply' => ('tts', 'tts_completed', 'success'),
+        'empty_model_reply' => ('brain', 'inference_failed', 'failure'),
+        _ => null,
+      };
+      if (safeEvent != null) {
+        await _recordTechnicalEvent(safeEvent.$1, safeEvent.$2, safeEvent.$3,
+            errorType: safeEvent.$3 == 'failure' ? category : null);
+      }
       diagnosticEvents = await store.diagnostics();
       if (mounted) setState(() {});
     } catch (_) {
@@ -1106,7 +1176,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           onChanged: _setAutomaticImaginedMemoryOffers,
         ),
         const Divider(height: 1),
-        ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
+        ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Data Report'), subtitle: const Text('Technical session evidence for debugging and development'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
         const Divider(height: 1),
         const ListTile(leading: Icon(Icons.info_outline), title: Text('About'), subtitle: Text('MyAI – The Foundation · 0.4.0')),
       ])),
@@ -1291,9 +1361,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
 
   Widget _diagnosticsPage() => ListView(padding: const EdgeInsets.all(18), children: [
         TextButton.icon(onPressed: () => setState(() => page = 1), icon: const Icon(Icons.arrow_back), label: const Text('Back to settings')),
-        const Text('Diagnostics', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+        const Text('Data Report', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
-        const Text('MyAI records technical events on this phone to help identify problems during testing. It does not send anything automatically.'),
+        const Text('MyAI records a bounded history of technical events on this phone. Reports are prepared locally and are never uploaded automatically.'),
         const SizedBox(height: 14),
         Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Model loaded: ${modelLoaded ? 'Yes' : 'No'}'),
