@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:myai_foundation/brain/foundation_brain_core.dart';
 import 'package:myai_foundation/brain/local_foundation_brain.dart';
 import 'package:myai_foundation/shared/module_data.dart';
 
@@ -90,10 +91,11 @@ void main() {
   });
 
   test('conversation prompt preserves unknown-answer and memory grounding rules', () {
-    final brain = LocalFoundationBrain(
-      generate: (messages, {maxTokens = 220}) async => 'reply',
+    const core = FoundationBrainCore();
+    final prompt = core.buildConversationSystemPrompt(
+      developingProfile: '',
+      relevantMemories: const [],
     );
-    final prompt = brain.testPromptForGrounding();
     expect(prompt, contains('do not know from what they have taught'));
     expect(prompt, contains('ask one clear question'));
     expect(prompt, contains('Never invent, embellish or claim a user memory'));
