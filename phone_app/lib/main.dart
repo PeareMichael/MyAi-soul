@@ -201,6 +201,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   final brain = const FoundationBrainCore();
   BrainThinkingSnapshot? thinkingSnapshot;
   bool simpleThinking = true;
+  int imaginedMemoryOfferEvery = 5; // 0 = never, 5 = occasionally, 2 = often.
+  bool pendingImaginedMemoryOffer = false;
   late final BrainPort brainPort = LocalFoundationBrain(
     generate: (messages, {maxTokens = 220}) =>
         _generateChatReply(messages, maxTokens: maxTokens),
@@ -284,6 +286,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       final a = await store.answers();
       final savedProfile = await store.getState('personality');
       simpleThinking = (await store.getState('thinking_detail_level')) != 'detailed';
+      imaginedMemoryOfferEvery = int.tryParse(await store.getState('imagined_memory_offer_every') ?? '5') ?? 5;
+      if (![0, 2, 5].contains(imaginedMemoryOfferEvery)) imaginedMemoryOfferEvery = 5;
       await _restorePersonalitySession(a);
       preOrientationAnswer = await store.getState('pre_orientation_reflection');
       final dir = await getApplicationDocumentsDirectory();
@@ -753,6 +757,11 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       if (mounted) setState(() => chatMessages.add({'role': 'assistant', 'body': reply}));
       if (voiceMode) await _speakReply(reply);
       userTurnCount++;
+      if (imaginedMemoryOfferEvery > 0 &&
+          userTurnCount % imaginedMemoryOfferEvery == 0 &&
+          savedImaginedMemories.isNotEmpty && mounted) {
+        setState(() => pendingImaginedMemoryOffer = true);
+      }
       if (userTurnCount > 0 && userTurnCount % 5 == 0) {
         await _refreshPersonality();
       }
@@ -842,7 +851,10 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final message = '✨ A little fictional memory${topic == null || topic.isEmpty ? '' : ' about $topic'} for you:\n\n$content\n\n(Fictional — this did not happen in real life.)';
     await persistence.saveMessage(BodyChatMessage(role: 'assistant', content: message));
     if (mounted) {
-      setState(() => chatMessages.add({'role': 'assistant', 'body': message}));
+      setState(() {
+        pendingImaginedMemoryOffer = false;
+        chatMessages.add({'role': 'assistant', 'body': message});
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('MyAI shared a fictional memory in your chat.')),
       );
@@ -927,6 +939,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     if (page == 3) return _profilePage();
     if (page == 4) return _diagnosticsPage();
     if (page == 5) return _thinkingPage();
+    if (page == 6) return _imaginedMemoryOfferSettingsPage();
     return ListView(padding: const EdgeInsets.all(18), children: [
       const Text('Settings', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
@@ -934,6 +947,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       const SizedBox(height: 14),
       Card(child: Column(children: [
         ListTile(leading: const Icon(Icons.bookmark_outline), title: const Text('Memories'), subtitle: const Text('Information you have chosen to save'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 2)),
+        const Divider(height: 1),
+        ListTile(leading: const Icon(Icons.auto_awesome_outlined), title: const Text('Fictional memory offers'), subtitle: const Text('Choose how often MyAI offers to share a story'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 6)),
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.psychology_outlined), title: const Text('Developing mind'), subtitle: const Text('MyAI’s evolving personality foundation'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 3)),
         const Divider(height: 1),
@@ -1045,6 +1060,15 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
             if (generating) const Padding(padding: EdgeInsets.all(10), child: Text('Thinking…', style: TextStyle(color: Colors.tealAccent))),
           ],
         )),
+        if (pendingImaginedMemoryOffer && savedImaginedMemories.isNotEmpty)
+          Card(margin: const EdgeInsets.fromLTRB(12, 4, 12, 8), child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('I have a little fictional memory to share. Would you like to hear it?', style: TextStyle(fontSize: 14)),
+            const SizedBox(height: 8),
+            Row(children: [
+              TextButton.icon(onPressed: _shareRandomImaginedMemory, icon: const Icon(Icons.auto_awesome), label: const Text('Share one')),
+              TextButton(onPressed: () => setState(() => pendingImaginedMemoryOffer = false), child: const Text('Not now')),
+            ]),
+          ]))),
         if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.orangeAccent))),
         SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 10), child: Row(children: [
           Expanded(child: TextField(controller: chatController, minLines: 1, maxLines: 2, textInputAction: TextInputAction.send, onSubmitted: (_) => _sendMessage(), decoration: const InputDecoration(hintText: 'Talk to MyAI…'))),
@@ -1118,6 +1142,35 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           title: Text('[${event['category']}] ${event['detail']}'),
           subtitle: Text(event['created_at'] as String),
         )),
+      ]);
+
+  Future<void> _setImaginedMemoryOfferEvery(int? value) async {
+    if (value == null) return;
+    setState(() {
+      imaginedMemoryOfferEvery = value;
+      pendingImaginedMemoryOffer = false;
+    });
+    await store.setState('imagined_memory_offer_every', value.toString());
+  }
+
+  Widget _imaginedMemoryOfferSettingsPage() => ListView(padding: const EdgeInsets.all(18), children: [
+        TextButton.icon(onPressed: () => setState(() => page = 1), icon: const Icon(Icons.arrow_back), label: const Text('Back to settings')),
+        const Text('Fictional memory offers', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('MyAI can occasionally offer to share a saved imagined memory during chat. It will always ask first. Stories are selected only from the separate fictional-memory store and are clearly labelled as fiction.'),
+        const SizedBox(height: 18),
+        DropdownButtonFormField<int>(
+          value: imaginedMemoryOfferEvery,
+          decoration: const InputDecoration(labelText: 'How often should MyAI offer?'),
+          items: const [
+            DropdownMenuItem(value: 0, child: Text('Never')),
+            DropdownMenuItem(value: 5, child: Text('Occasionally — every 5 chats')),
+            DropdownMenuItem(value: 2, child: Text('Often — every 2 chats')),
+          ],
+          onChanged: _setImaginedMemoryOfferEvery,
+        ),
+        const SizedBox(height: 12),
+        const Text('MyAI will not invent a real-life memory, and choosing “Not now” simply dismisses that offer.'),
       ]);
 
   Future<void> _setThinkingDetail(bool simple) async {
