@@ -69,10 +69,11 @@ class LocalStore implements BodyPersistencePort {
     final dir = await getApplicationDocumentsDirectory();
     db = await openDatabase(
       p.join(dir.path, 'myai_foundation_003.db'),
-      version: 3,
+      version: 4,
       onCreate: (d, version) async {
         await d.execute('CREATE TABLE answers (id INTEGER PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL)');
         await d.execute('CREATE TABLE memories (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
+        await d.execute('CREATE TABLE memory_provenance (id INTEGER PRIMARY KEY AUTOINCREMENT, memory_type TEXT NOT NULL, memory_id INTEGER NOT NULL, raw_source TEXT NOT NULL, interpreted_content TEXT NOT NULL, source_status TEXT NOT NULL, created_at TEXT NOT NULL)');
         await d.execute('CREATE TABLE imagined_memories (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
         await d.execute('CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
         await d.execute('CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
@@ -86,6 +87,11 @@ class LocalStore implements BodyPersistencePort {
           await d.execute('CREATE TABLE imagined_memories (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
           await d.execute("INSERT INTO imagined_memories (topic, body, created_at) SELECT topic, body, created_at FROM memories WHERE body LIKE '%IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT%'");
           await d.execute("DELETE FROM memories WHERE body LIKE '%IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT%'");
+        }
+        if (oldVersion < 4) {
+          await d.execute('CREATE TABLE memory_provenance (id INTEGER PRIMARY KEY AUTOINCREMENT, memory_type TEXT NOT NULL, memory_id INTEGER NOT NULL, raw_source TEXT NOT NULL, interpreted_content TEXT NOT NULL, source_status TEXT NOT NULL, created_at TEXT NOT NULL)');
+          await d.execute("INSERT INTO memory_provenance (memory_type, memory_id, raw_source, interpreted_content, source_status, created_at) SELECT 'factual', id, '', body, 'legacy_source_unavailable', created_at FROM memories");
+          await d.execute("INSERT INTO memory_provenance (memory_type, memory_id, raw_source, interpreted_content, source_status, created_at) SELECT 'imagined', id, '', body, 'legacy_source_unavailable', created_at FROM imagined_memories");
         }
       },
     );
@@ -105,11 +111,17 @@ class LocalStore implements BodyPersistencePort {
   Future<void> addImaginedMemory(String topic, String body) => db.insert('imagined_memories', {'topic': topic, 'body': body, 'created_at': DateTime.now().toIso8601String()});
   @override
   Future<void> deleteMemory(int id) async {
-    await db.delete('memories', where: 'id=?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.delete('memory_provenance', where: 'memory_type=? AND memory_id=?', whereArgs: ['factual', id]);
+      await txn.delete('memories', where: 'id=?', whereArgs: [id]);
+    });
   }
   @override
   Future<void> deleteImaginedMemory(int id) async {
-    await db.delete('imagined_memories', where: 'id=?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.delete('memory_provenance', where: 'memory_type=? AND memory_id=?', whereArgs: ['imagined', id]);
+      await txn.delete('imagined_memories', where: 'id=?', whereArgs: [id]);
+    });
   }
   Future<void> addMessage(String role, String body) => db.insert('messages', {'role': role, 'body': body, 'created_at': DateTime.now().toIso8601String()});
   Future<void> addDiagnostic(String category, String detail) => db.insert('diagnostics', {'category': category, 'detail': detail, 'created_at': DateTime.now().toIso8601String()});
@@ -147,6 +159,36 @@ class LocalStore implements BodyPersistencePort {
       addMemory(topic, content);
 
   @override
+  Future<void> saveMemoryWithProvenance({required String topic, required String rawSource, required String interpretedContent}) async {
+    await db.transaction((txn) async {
+      final now = DateTime.now().toIso8601String();
+      final memoryId = await txn.insert('memories', {'topic': topic, 'body': interpretedContent, 'created_at': now});
+      await txn.insert('memory_provenance', {
+        'memory_type': 'factual', 'memory_id': memoryId, 'raw_source': rawSource,
+        'interpreted_content': interpretedContent, 'source_status': 'available', 'created_at': now,
+      });
+    });
+  }
+
+  @override
+  Future<BodyMemoryProvenance?> loadMemoryProvenance({required String memoryType, required int memoryId}) async {
+    if (memoryType != 'factual' && memoryType != 'imagined') {
+      throw ArgumentError.value(memoryType, 'memoryType');
+    }
+    final rows = await db.query('memory_provenance', where: 'memory_type=? AND memory_id=?', whereArgs: [memoryType, memoryId], limit: 1);
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return BodyMemoryProvenance(
+      memoryType: row['memory_type'] as String,
+      memoryId: row['memory_id'] as int,
+      rawSource: row['raw_source'] as String,
+      interpretedContent: row['interpreted_content'] as String,
+      sourceStatus: row['source_status'] as String,
+      createdAt: DateTime.tryParse(row['created_at'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
+    );
+  }
+
+  @override
   Future<List<BodyMemory>> loadImaginedMemories() async {
     final rows = await imaginedMemories();
     return rows.map((row) => BodyMemory(
@@ -161,6 +203,18 @@ class LocalStore implements BodyPersistencePort {
   @override
   Future<void> saveImaginedMemory(String topic, String content) =>
       addImaginedMemory(topic, content);
+
+  @override
+  Future<void> saveImaginedMemoryWithProvenance({required String topic, required String rawSource, required String interpretedContent}) async {
+    await db.transaction((txn) async {
+      final now = DateTime.now().toIso8601String();
+      final memoryId = await txn.insert('imagined_memories', {'topic': topic, 'body': interpretedContent, 'created_at': now});
+      await txn.insert('memory_provenance', {
+        'memory_type': 'imagined', 'memory_id': memoryId, 'raw_source': rawSource,
+        'interpreted_content': interpretedContent, 'source_status': 'available', 'created_at': now,
+      });
+    });
+  }
 
 }
 
