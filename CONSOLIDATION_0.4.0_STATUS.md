@@ -57,3 +57,26 @@ Relevant candidate commits:
 - Persistence interface wiring and cleanup: `be1a7c00a5b52fbf25dfcfe49ebb47c17030a51e`
 
 These are candidate-branch changes only. No protected master or source branch has been modified or promoted.
+
+
+## BrainPort integration progress (2026-12-12)
+
+Completed in the isolated candidate branch:
+- Added `LocalFoundationBrain`, an implementation of the BODY's `BrainPort` contract.
+- The adapter owns conversation prompt assembly and relevant-memory retrieval while receiving the already-loaded local model through an injected generator callback.
+- Wired chat responses through `BrainPort`; the BODY now passes conversation, user message, developing profile and stored memories rather than assembling the Brain prompt itself.
+- Brain lifecycle is initialized after the local model loads and disposed with the screen.
+- Added a focused Flutter unit test covering Brain lifecycle, memory context hand-off and reply delivery.
+
+Still outstanding:
+- Personality Generator runtime adapter and integration through `PersonalityGeneratorPort`.
+- A single `FoundationBodyModules` composition root for Brain, Personality, persistence and speech.
+- Run Flutter/Dart tests, static analysis and Android build; these have not yet been executed. The new BrainPort test is committed but is not yet verified as passing.
+- Conversation-to-Memory experience commit loop and provenance work remain separate outstanding tasks.
+
+Latest relevant candidate commits:
+- BrainPort adapter: `284739524ab75ea3d8c565d60514b21cab393fb9`
+- BrainPort adapter test: `a0b7b72a7292ff2a1007ec5e8f986ca460102a3e`
+- BrainPort chat wiring: `f688023783f49e22ddc4eb1c1d3b82e9ae2a072e`
+
+All changes remain on `consolidation/0.4.0-master-candidate`. No protected master, independent Brain master, or Personality master has been changed or promoted.
