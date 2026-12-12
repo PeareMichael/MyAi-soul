@@ -80,3 +80,24 @@ Latest relevant candidate commits:
 - BrainPort chat wiring: `f688023783f49e22ddc4eb1c1d3b82e9ae2a072e`
 
 All changes remain on `consolidation/0.4.0-master-candidate`. No protected master, independent Brain master, or Personality master has been changed or promoted.
+
+
+## Brain review corrections (2026-12-12)
+
+Applied on the isolated `consolidation/0.4.0-master-candidate` branch:
+- Fixed the BrainPort lifecycle race: an in-flight model response can no longer change a disposed Brain back to `ready`.
+- A response completing after disposal is discarded rather than emitted to the caller.
+- A disposed Brain cannot be reinitialized or used for another response.
+- Restored explicit grounding rules in the conversation system prompt: distinguish current-conversation evidence, user-provided Memory and general knowledge; never invent personal memories; when personal information is not supported, say it is not known from what the user has taught MyAI and ask one clear question; acknowledge conflicting evidence.
+- Expanded the BrainPort tests to cover disposal during generation, terminal disposal behaviour and the grounding instructions.
+
+Commits for these corrections:
+- Lifecycle race fix: `9f60c1e02683eb4e0f411f416c2508062dbdeded`
+- Grounding prompt correction: `10decb225fb6c6b59cd588e8e4c02e8d7477a78f`
+- Lifecycle and grounding regression tests: `bf23c299a62b717d94931252a8b855eb0f7a716d`
+- Grounding test correction: `aa5a02e8c6ccd715c293b611b8a507e0be9ede7c`
+
+Verification status:
+- Changes are committed to the candidate branch only.
+- Flutter tests, Dart analysis and Android build have not been run in this environment. The new tests are added but are not yet confirmed passing.
+- No protected Foundation master, independent Brain master or Personality master was modified or promoted.
