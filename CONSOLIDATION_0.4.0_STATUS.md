@@ -197,3 +197,13 @@ Implemented on the isolated candidate branch:
 - Choosing Not now dismisses the current offer. The next offer is based on the next five-chat interval.
 
 Validation: source updated on the candidate branch. Flutter formatting, Dart analysis, unit tests, Android build and Xperia L3 device testing have not been run. No protected master or independent module master was changed or promoted.
+
+### Fictional-memory offer on/off control (2026-12-12)
+
+- Added a Settings switch labelled **Fictional memory offers**.
+- The switch controls whether MyAI automatically offers a saved fictional memory after every five successful chat replies; it does not change the cadence.
+- Enabled by default for existing and new installs. The choice is persisted locally in the app database.
+- Turning the switch off also dismisses any offer currently waiting in the chat. Turning it back on allows future scheduled offers.
+- The user still chooses **Share one** or **Not now**; stories remain sourced only from the separate imagined-memory store and carry an explicit fiction disclaimer.
+- Source commit: `81e8d0c6e7858095a820544ef9643dc97ab68fae`.
+- Validation pending: Dart formatting, Flutter analysis, unit tests, Android build and Xperia L3 device testing have not been run.
