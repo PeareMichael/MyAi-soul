@@ -689,7 +689,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final source = personalitySession.buildSource(createdAt: DateTime.now());
     await store.setState('personality_source_data_0_0_1', jsonEncode(source.toJson()));
     await store.setState('personality_generator_version', '0.0.1');
-    final prompt = const PersonalityGeneratorBuilder().buildInitialCorePrompt(source);
+    final prompt = bodyModules.personality.buildInitialCorePrompt(source);
     final result = await _generate([
       ChatMessage(role: 'system', content: 'Create the tentative, revisable starting personality core from the complete immutable master source. Respect every instruction in the source-building prompt.'),
       ChatMessage(role: 'user', content: prompt),
@@ -832,7 +832,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       memories: brainMemories,
       limit: 8,
     ).map((memory) => '${memory.topic}: ${memory.content}').join('\n');
-    final evolutionPrompt = const PersonalityGeneratorBuilder().buildEvolutionPrompt(
+    final evolutionPrompt = bodyModules.personality.buildEvolutionPrompt(
       currentProfile: profile,
       experienceInterpretation: interpretedExperience,
       relevantMemories: relevantMemories,
@@ -899,7 +899,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         ChatMessage(role: 'system', content: imagined
           ? 'Create a fictional memory only because the user explicitly chose the imagined-memory action. Label it exactly IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT. Never present it as an actual event or factual personal history.'
           : 'Interpret new information as MyAI Personality before it is committed to factual Brain Memory. Preserve factual content and uncertainty. Never invent an event as fact. If the information is fictional or imagined, do not store it as factual memory; use the imagined-memory action instead.'),
-        ChatMessage(role: 'user', content: const PersonalityGeneratorBuilder().buildMemoryInterpretationPrompt(currentProfile: profile, topic: topic, rawInformation: raw)),
+        ChatMessage(role: 'user', content: bodyModules.personality.buildMemoryInterpretationPrompt(currentProfile: profile, topic: topic, rawInformation: raw)),
       ], maxTokens: 220);
       // Memory receives only the Personality-processed record.
       // Raw input is evidence for interpretation, not copied into Memory.
