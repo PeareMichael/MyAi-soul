@@ -96,9 +96,11 @@ class PlatformBodySpeech implements BodySpeechPort {
       throw StateError('Android speech recognition is unavailable.');
     }
     await _recognizer.listen(
-      localeId: 'en_GB',
-      listenFor: const Duration(seconds: 45),
-      pauseFor: const Duration(seconds: 3),
+      options: stt.SpeechListenOptions(
+        localeId: 'en_GB',
+        listenFor: const Duration(seconds: 45),
+        pauseFor: const Duration(seconds: 3),
+      ),
       onResult: (result) {
         final transcript = result.recognizedWords.trim();
         if (result.finalResult && transcript.isNotEmpty) {
