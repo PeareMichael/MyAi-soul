@@ -90,6 +90,27 @@ void main() {
     expect(await brain.status, BodyModuleStatus.disconnected);
   });
 
+
+  test('a failing thinking listener cannot interrupt a Brain response', () async {
+    final brain = LocalFoundationBrain(
+      generate: (messages, {maxTokens = 220}) async => 'The reply still works.',
+      onThinkingUpdate: (_) => throw StateError('UI listener failed'),
+    );
+    await brain.initialize();
+
+    final replies = await brain.respond(
+      conversation: const [],
+      userMessage: 'Hello',
+      developingProfile: '',
+      memories: const [],
+    ).toList();
+
+    expect(replies, ['The reply still works.']);
+    expect(await brain.status, BodyModuleStatus.ready);
+    expect(brain.lastThinking?.activity, 'Response ready');
+    await brain.dispose();
+  });
+
   test('conversation prompt preserves unknown-answer and memory grounding rules', () {
     const core = FoundationBrainCore();
     final prompt = core.buildConversationSystemPrompt(
@@ -98,6 +119,7 @@ void main() {
     );
     expect(prompt, contains('do not know from what they have taught'));
     expect(prompt, contains('ask one clear question'));
-    expect(prompt, contains('Never invent, embellish or claim a user memory'));
+    expect(prompt, contains('Never claim an unsupported event actually happened'));
+    expect(prompt, contains('IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT'));
   });
 }
