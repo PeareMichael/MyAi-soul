@@ -1,7 +1,7 @@
-import '../chat_reply.dart';
 import '../shared/module_data.dart';
 import 'brain_thinking_snapshot.dart';
 import 'brain_port.dart';
+import 'package:llama_flutter_android/llama_flutter_android.dart';
 import 'foundation_brain_core.dart';
 
 /// The BODY supplies its already-loaded local model through this callback.
