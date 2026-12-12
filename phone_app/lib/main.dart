@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'chat_reply.dart';
+import 'foundation_visual_spec.dart';
 import 'brain/local_foundation_brain.dart';
 import 'brain/brain_thinking_snapshot.dart';
 import 'body/body_ports.dart';
@@ -174,13 +175,13 @@ class MyAiApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,
-          scaffoldBackgroundColor: const Color(0xFF101923),
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF71C7B2), brightness: Brightness.dark),
+          scaffoldBackgroundColor: FoundationVisualSpec.background,
+          colorScheme: ColorScheme.fromSeed(seedColor: FoundationVisualSpec.accent, brightness: Brightness.dark),
           useMaterial3: true,
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
-            fillColor: const Color(0xFF1B2936),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            fillColor: FoundationVisualSpec.inputFill,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(FoundationVisualSpec.inputRadius), borderSide: BorderSide.none),
           ),
         ),
         home: const FoundationHome(),
@@ -1064,10 +1065,10 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
 
   Widget _chatPage() => Column(children: [
         Expanded(child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
+          padding: FoundationVisualSpec.chatContentPadding,
           children: [
             AnimatedBuilder(animation: lineController, builder: (context, _) => CustomPaint(
-              size: const Size(double.infinity, 92),
+              size: const Size(double.infinity, FoundationVisualSpec.soulLineHeight),
               painter: SoulLinePainter(phase: lineController.value, active: listening || generating || speaking),
             )),
             const SizedBox(height: 12),
@@ -1086,10 +1087,10 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
                   margin: const EdgeInsets.symmetric(vertical: 5),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   decoration: BoxDecoration(
-                    color: message['role'] == 'user' ? const Color(0xFF24443F) : const Color(0xFF1B2936),
-                    borderRadius: BorderRadius.circular(16),
+                    color: message['role'] == 'user' ? FoundationVisualSpec.userBubble : FoundationVisualSpec.assistantBubble,
+                    borderRadius: BorderRadius.circular(FoundationVisualSpec.messageBubbleRadius),
                   ),
-                  child: Text(message['body'] as String, style: const TextStyle(fontSize: 15, height: 1.4)),
+                  child: Text(message['body'] as String, style: FoundationVisualSpec.messageTextStyle),
                 ),
               ),
             if (generating) const Padding(padding: EdgeInsets.all(10), child: Text('Thinking…', style: TextStyle(color: Colors.tealAccent))),
@@ -1105,7 +1106,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           ],
         )),
         if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.orangeAccent))),
-        SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 10), child: Row(children: [
+        SafeArea(child: Padding(padding: FoundationVisualSpec.composerPadding, child: Row(children: [
           Expanded(child: TextField(controller: chatController, minLines: 1, maxLines: 2, textInputAction: TextInputAction.send, onSubmitted: (_) => _sendMessage(), decoration: const InputDecoration(hintText: 'Talk to MyAI…'))),
           const SizedBox(width: 8),
           IconButton.filled(onPressed: generating ? null : _sendMessage, tooltip: 'Send', icon: const Icon(Icons.arrow_upward)),
