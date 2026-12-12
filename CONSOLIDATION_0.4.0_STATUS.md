@@ -186,3 +186,14 @@ Implemented on the isolated candidate branch:
 - No offer appears if the imagined-memory store is empty.
 
 Validation: the source was updated on the candidate branch. Flutter formatting, Dart analysis, unit tests, Android build and Xperia L3 device testing have not been run. No protected master or independent module master was changed or promoted.
+
+## Automatic fictional-memory conversation offers (2026-12-12)
+
+Implemented on the isolated candidate branch:
+- MyAI now automatically offers to share a saved imagined memory after every five successful user chats, provided the separate imagined-memory store contains at least one record.
+- This is built-in behaviour, not a user setting; no frequency control or settings page is exposed.
+- The offer appears in the chat with Share one and Not now actions. MyAI does not insert a story unless the user chooses Share one.
+- Shared stories are selected only from the separate imagined-memory store and are explicitly labelled as fictional and not real events.
+- Choosing Not now dismisses the current offer. The next offer is based on the next five-chat interval.
+
+Validation: source updated on the candidate branch. Flutter formatting, Dart analysis, unit tests, Android build and Xperia L3 device testing have not been run. No protected master or independent module master was changed or promoted.
