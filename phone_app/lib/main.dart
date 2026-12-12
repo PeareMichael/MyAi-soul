@@ -71,11 +71,12 @@ class LocalStore implements BodyPersistencePort, DiagnosticsPort {
     final dir = await getApplicationDocumentsDirectory();
     db = await openDatabase(
       p.join(dir.path, 'myai_foundation_003.db'),
-      version: 5,
+      version: 6,
       onCreate: (d, version) async {
         await d.execute('CREATE TABLE answers (id INTEGER PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL)');
         await d.execute('CREATE TABLE memories (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
         await d.execute('CREATE TABLE memory_provenance (id INTEGER PRIMARY KEY AUTOINCREMENT, memory_type TEXT NOT NULL, memory_id INTEGER NOT NULL, raw_source TEXT NOT NULL, interpreted_content TEXT NOT NULL, source_status TEXT NOT NULL, created_at TEXT NOT NULL)');
+        await d.execute('CREATE UNIQUE INDEX memory_provenance_memory_key ON memory_provenance(memory_type, memory_id)');
         await d.execute('CREATE TABLE imagined_memories (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
         await d.execute('CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)');
         await d.execute('CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
@@ -98,6 +99,11 @@ class LocalStore implements BodyPersistencePort, DiagnosticsPort {
           await d.execute('CREATE TABLE memory_provenance (id INTEGER PRIMARY KEY AUTOINCREMENT, memory_type TEXT NOT NULL, memory_id INTEGER NOT NULL, raw_source TEXT NOT NULL, interpreted_content TEXT NOT NULL, source_status TEXT NOT NULL, created_at TEXT NOT NULL)');
           await d.execute("INSERT INTO memory_provenance (memory_type, memory_id, raw_source, interpreted_content, source_status, created_at) SELECT 'factual', id, '', body, 'legacy_source_unavailable', created_at FROM memories");
           await d.execute("INSERT INTO memory_provenance (memory_type, memory_id, raw_source, interpreted_content, source_status, created_at) SELECT 'imagined', id, '', body, 'legacy_source_unavailable', created_at FROM imagined_memories");
+        }
+        if (oldVersion < 6) {
+          // Keep the newest provenance row if an earlier build ever produced duplicates.
+          await d.execute('DELETE FROM memory_provenance WHERE id NOT IN (SELECT MAX(id) FROM memory_provenance GROUP BY memory_type, memory_id)');
+          await d.execute('CREATE UNIQUE INDEX memory_provenance_memory_key ON memory_provenance(memory_type, memory_id)');
         }
       },
     );
@@ -197,11 +203,22 @@ class LocalStore implements BodyPersistencePort, DiagnosticsPort {
   }
 
   @override
-  Future<void> saveMemory(String topic, String content) =>
-      addMemory(topic, content);
+  Future<void> saveMemory(String topic, String content) async {
+    await db.transaction((txn) async {
+      final now = DateTime.now().toIso8601String();
+      final memoryId = await txn.insert('memories', {'topic': topic, 'body': content, 'created_at': now});
+      await txn.insert('memory_provenance', {
+        'memory_type': 'factual', 'memory_id': memoryId, 'raw_source': '',
+        'interpreted_content': content, 'source_status': 'source_not_supplied', 'created_at': now,
+      });
+    });
+  }
 
   @override
   Future<void> saveMemoryWithProvenance({required String topic, required String rawSource, required String interpretedContent}) async {
+    if (rawSource.trim().isEmpty || interpretedContent.trim().isEmpty) {
+      throw ArgumentError('Factual memory provenance requires a source and an interpreted record.');
+    }
     await db.transaction((txn) async {
       final now = DateTime.now().toIso8601String();
       final memoryId = await txn.insert('memories', {'topic': topic, 'body': interpretedContent, 'created_at': now});
@@ -243,11 +260,22 @@ class LocalStore implements BodyPersistencePort, DiagnosticsPort {
   }
 
   @override
-  Future<void> saveImaginedMemory(String topic, String content) =>
-      addImaginedMemory(topic, content);
+  Future<void> saveImaginedMemory(String topic, String content) async {
+    await db.transaction((txn) async {
+      final now = DateTime.now().toIso8601String();
+      final memoryId = await txn.insert('imagined_memories', {'topic': topic, 'body': content, 'created_at': now});
+      await txn.insert('memory_provenance', {
+        'memory_type': 'imagined', 'memory_id': memoryId, 'raw_source': '',
+        'interpreted_content': content, 'source_status': 'source_not_supplied', 'created_at': now,
+      });
+    });
+  }
 
   @override
   Future<void> saveImaginedMemoryWithProvenance({required String topic, required String rawSource, required String interpretedContent}) async {
+    if (rawSource.trim().isEmpty || interpretedContent.trim().isEmpty) {
+      throw ArgumentError('Imagined memory provenance requires a source and an interpreted record.');
+    }
     await db.transaction((txn) async {
       final now = DateTime.now().toIso8601String();
       final memoryId = await txn.insert('imagined_memories', {'topic': topic, 'body': interpretedContent, 'created_at': now});
