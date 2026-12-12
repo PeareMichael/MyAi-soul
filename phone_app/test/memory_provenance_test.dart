@@ -16,6 +16,20 @@ void main() {
     expect(record.rawSource, isNot(record.interpretedContent));
     expect(record.memoryType, 'factual');
     expect(record.memoryId, 12);
+    expect(record.hasOriginalSource, isTrue);
+  });
+
+  test('available status with an empty source is not treated as retained evidence', () {
+    final record = BodyMemoryProvenance(
+      memoryType: 'factual',
+      memoryId: 13,
+      rawSource: '',
+      interpretedContent: 'A processed note.',
+      sourceStatus: 'available',
+      createdAt: DateTime.utc(2026, 12, 12),
+    );
+
+    expect(record.hasOriginalSource, isFalse);
   });
 
   test('legacy provenance does not invent an unavailable original source', () {
