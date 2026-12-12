@@ -4,9 +4,13 @@ Status: approved requirement; implementation not yet verified.
 Target: Foundation 0.4.x candidate, with reusable Brain capability designed for the separate Brain master.
 Preservation: do not modify protected masters or the approved 0.3.6 UI. Keep all behaviour local/offline-capable and free of paid services.
 
+## Scope clarification
+
+"Dude" is only an illustrative example, not a special case or the only person this feature should support. MyAI must be able to learn about and recall any person the user discusses, using names, aliases and conversational references. The same underlying knowledge-and-understanding architecture should be reusable for other subjects (such as places, events, experiences and topics) in later stages.
+
 ## Goal
 
-MyAI must be able to learn about a person through ordinary conversation, retain the information with its source and context, form and revise its own evidence-aware interpretation, and later answer questions such as "Do you remember Dude?" using retrieved knowledge rather than merely repeating a single saved sentence.
+MyAI must be able to learn about a person through ordinary conversation, retain the information with its source and context, form and revise its own evidence-aware interpretation, and later answer questions such as "Do you remember [person's name]?" using retrieved knowledge rather than merely repeating a single saved sentence.
 
 ## MINDMAP flow
 
@@ -25,7 +29,7 @@ Each person profile should support:
 - Relationship/context only when supplied or clearly established.
 - Evidence records: original wording, source, timestamp/conversation reference, and provenance.
 - Interpretation records: Personality-generated observations and hypotheses, linked to evidence, with confidence and created/updated timestamps.
-- Explicit opinions attributed to their speaker (for example, "the user described Dude as an idiot").
+- Explicit opinions attributed to their speaker, never presented as objective fact.
 - Unknowns, ambiguity, and conflicting evidence.
 - Supersession/correction links without deleting original evidence.
 
@@ -46,8 +50,8 @@ Expected response: retrieve the Dude profile and answer naturally, e.g. "Yes. Yo
 
 ## Required tests
 
-- Introduce a person and recall them in a later conversation/session.
-- Add a second person with a similar name; verify ambiguity is handled safely.
+- Introduce any person and recall them in a later conversation/session.
+- Introduce multiple people, including similar names; verify identity ambiguity is handled safely.
 - Add new evidence and verify profile evolves without overwriting original evidence.
 - Add contradictory evidence and verify both sources remain visible and uncertainty is represented.
 - Correct a mistaken identity or statement; preserve correction history.
