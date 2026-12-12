@@ -1269,7 +1269,7 @@ class SoulLinePainter extends CustomPainter {
   SoulLinePainter({required this.phase, required this.active});
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF71C7B2)..strokeWidth = 2.4..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
+    final paint = Paint()..color = FoundationVisualSpec.accent..strokeWidth = FoundationVisualSpec.soulLineStrokeWidth..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
     final path = Path();
     final mid = size.height / 2;
     for (var x = 0.0; x <= size.width; x += 2) {
