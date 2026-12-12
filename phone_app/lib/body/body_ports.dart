@@ -13,6 +13,9 @@ abstract interface class BodyPersistencePort {
   Future<List<BodyMemory>> loadMemories();
   Future<void> saveMemory(String topic, String content);
   Future<void> deleteMemory(int id);
+  Future<List<BodyMemory>> loadImaginedMemories();
+  Future<void> saveImaginedMemory(String topic, String content);
+  Future<void> deleteImaginedMemory(int id);
 }
 
 /// Voice is an interaction capability of the BODY, independent of language
