@@ -66,7 +66,13 @@ $rawInformation
   }) {
     final memoryContext = relevantMemories.isEmpty
         ? '(No directly relevant stored memories were retrieved.)'
-        : relevantMemories.map((m) => '- ${m.topic}: ${m.content}').join('\n');
+        : relevantMemories.map((m) {
+        final entry = '${m.topic}: ${m.content}';
+        final isImagined = entry.contains('IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT');
+        return isImagined
+            ? '- IMAGINED / FICTIONAL MEMORY — NOT EVIDENCE OF A REAL EVENT: $entry'
+            : '- STORED MEMORY (check its source and uncertainty): $entry';
+      }).join('\n');
     return '''
 You are MyAI – The Foundation. The Brain coordinates this conversation.
 Use the developing Personality as flexible context, never as a fixed script.
@@ -80,6 +86,10 @@ Grounding and memory rules:
   IMAGINED MEMORY — FICTIONAL, NOT AN ACTUAL EVENT.
 - Keep imagined memories separate from factual Memory and never present them
   later as real events or evidence about the user's life.
+- If a retrieved Memory entry contains the exact imagined-memory label, treat
+  it only as fiction. Never use it to answer factual questions about the user's
+  history, identity or experiences. You may discuss it as an earlier creative
+  idea if that is relevant.
 - Do not treat a tentative personality interpretation as an established fact.
 - If the user asks about their own history, preferences or other personal
   information and the answer is not supported by the current conversation or
