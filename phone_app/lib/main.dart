@@ -13,7 +13,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'chat_reply.dart';
-import 'brain/foundation_brain_core.dart';
 import 'brain/local_foundation_brain.dart';
 import 'brain/brain_thinking_snapshot.dart';
 import 'body/body_ports.dart';
@@ -198,7 +197,6 @@ class FoundationHome extends StatefulWidget {
 class _FoundationHomeState extends State<FoundationHome> with SingleTickerProviderStateMixin {
   final store = LocalStore();
   late final BodyPersistencePort persistence = store;
-  final brain = const FoundationBrainCore();
   BrainThinkingSnapshot? thinkingSnapshot;
   bool simpleThinking = true;
   static const int _imaginedMemoryOfferInterval = 5;
@@ -814,7 +812,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     // Stage 2: the local model performs the interpretation explicitly.
     // Stage 3: Personality evolves from that interpreted record and relevant
     // processed Memory. Keep the immutable 41-answer source untouched.
-    final experiencePrompt = brain.buildExperienceInterpretationPrompt(
+    final experiencePrompt = bodyModules.brain.buildExperienceInterpretationPrompt(
       developingProfile: profile,
       recentConversation: recentConversation,
     );
@@ -829,7 +827,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     final retrievalQuery = recentConversation
         .map((message) => message.content)
         .join(' ');
-    final relevantMemories = brain.retrieve(
+    final relevantMemories = bodyModules.brain.retrieve(
       query: retrievalQuery,
       memories: brainMemories,
       limit: 8,
