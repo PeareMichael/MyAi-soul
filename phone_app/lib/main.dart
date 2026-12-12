@@ -18,7 +18,6 @@ import 'brain/local_foundation_brain.dart';
 import 'brain/brain_thinking_snapshot.dart';
 import 'body/body_ports.dart';
 import 'body/platform_body_speech.dart';
-import 'shared/module_data.dart';
 import 'package:myai_personality_generator/myai_personality_generator.dart';
 
 const modelName = 'SmolLM2-360M-Instruct-Q4_K_M.gguf';
