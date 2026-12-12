@@ -126,7 +126,11 @@ class LocalStore implements BodyPersistencePort {
     });
   }
   Future<void> addMessage(String role, String body) => db.insert('messages', {'role': role, 'body': body, 'created_at': DateTime.now().toIso8601String()});
-  Future<void> addDiagnostic(String category, String detail) => db.insert('diagnostics', {'category': category, 'detail': detail, 'created_at': DateTime.now().toIso8601String()});
+  Future<void> addDiagnostic(String category, String detail) async {
+    await db.insert('diagnostics', {'category': category, 'detail': detail, 'created_at': DateTime.now().toIso8601String()});
+    // Keep a bounded rolling technical log; exported reports are independent.
+    await db.execute('DELETE FROM diagnostics WHERE id NOT IN (SELECT id FROM diagnostics ORDER BY id DESC LIMIT 1000)');
+  }
   Future<List<Map<String, Object?>>> diagnostics({int limit = 60}) => db.query('diagnostics', orderBy: 'id DESC', limit: limit);
 
   // BodyPersistencePort adapter: convert the existing SQLite records into
@@ -422,6 +426,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       return;
     }
     finalisingReport = true;
+    if (mounted) setState(() {});
     try {
       final now = DateTime.now();
       final events = await store.diagnostics(limit: 250);
@@ -474,6 +479,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       await _recordDiagnostic('report_error', 'Data report generation failed (${e.runtimeType}).');
     } finally {
       finalisingReport = false;
+      if (mounted) setState(() {});
       if (closeApp) SystemNavigator.pop();
     }
   }
