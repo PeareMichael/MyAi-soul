@@ -5,6 +5,15 @@ import '../shared/module_data.dart';
 abstract interface class BrainPort {
   Future<BodyModuleStatus> get status;
   Future<void> initialize();
+  List<BodyMemory> retrieve({
+    required String query,
+    required List<BodyMemory> memories,
+    int limit = 5,
+  });
+  String buildExperienceInterpretationPrompt({
+    required String developingProfile,
+    required List<BodyChatMessage> recentConversation,
+  });
   Stream<String> respond({
     required List<BodyChatMessage> conversation,
     required String userMessage,
