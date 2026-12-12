@@ -53,6 +53,24 @@ class LocalFoundationBrain implements BrainPort {
   }
 
   @override
+  List<BodyMemory> retrieve({
+    required String query,
+    required List<BodyMemory> memories,
+    int limit = 5,
+  }) =>
+      _core.retrieve(query: query, memories: memories, limit: limit);
+
+  @override
+  String buildExperienceInterpretationPrompt({
+    required String developingProfile,
+    required List<BodyChatMessage> recentConversation,
+  }) =>
+      _core.buildExperienceInterpretationPrompt(
+        developingProfile: developingProfile,
+        recentConversation: recentConversation,
+      );
+
+  @override
   Stream<String> respond({
     required List<BodyChatMessage> conversation,
     required String userMessage,
