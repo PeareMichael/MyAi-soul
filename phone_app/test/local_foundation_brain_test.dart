@@ -44,6 +44,40 @@ void main() {
     expect(await brain.status, BodyModuleStatus.disconnected);
   });
 
+
+  test('follow-up messages use recent user context for memory retrieval', () async {
+    List<dynamic>? received;
+    final brain = LocalFoundationBrain(
+      generate: (messages, {maxTokens = 220}) async {
+        received = messages;
+        return 'Here is the context-aware reply.';
+      },
+    );
+    await brain.initialize();
+
+    await brain.respond(
+      conversation: const [
+        BodyChatMessage(role: 'user', content: 'I work as a roofer.'),
+        BodyChatMessage(role: 'assistant', content: 'What sort of roofing do you do?'),
+        BodyChatMessage(role: 'user', content: 'What about that?'),
+      ],
+      userMessage: 'What about that?',
+      developingProfile: '',
+      memories: [
+        BodyMemory(
+          id: 2,
+          topic: 'Work',
+          content: 'The user works as a roofer.',
+          createdAt: DateTime.utc(2026),
+        ),
+      ],
+    ).toList();
+
+    expect(received, isNotNull);
+    expect(received!.first.content, contains('The user works as a roofer.'));
+    await brain.dispose();
+  });
+
   test('an in-flight response cannot restore ready status after disposal', () async {
     final generation = Completer<String>();
     final brain = LocalFoundationBrain(
