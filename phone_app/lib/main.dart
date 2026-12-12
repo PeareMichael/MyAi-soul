@@ -15,6 +15,7 @@ import 'package:sqflite/sqflite.dart';
 import 'chat_reply.dart';
 import 'brain/foundation_brain_core.dart';
 import 'brain/local_foundation_brain.dart';
+import 'brain/brain_thinking_snapshot.dart';
 import 'body/body_ports.dart';
 import 'body/platform_body_speech.dart';
 import 'shared/module_data.dart';
@@ -170,9 +171,15 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   final store = LocalStore();
   late final BodyPersistencePort persistence = store;
   final brain = const FoundationBrainCore();
+  BrainThinkingSnapshot? thinkingSnapshot;
+  bool simpleThinking = true;
   late final BrainPort brainPort = LocalFoundationBrain(
     generate: (messages, {maxTokens = 220}) =>
         _generateChatReply(messages, maxTokens: maxTokens),
+    onThinkingUpdate: (snapshot) {
+      thinkingSnapshot = snapshot;
+      if (mounted) setState(() {});
+    },
   );
   PersonalityGeneratorSession personalitySession = PersonalityGeneratorSession();
   final controller = LlamaController();
@@ -247,6 +254,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       await store.open();
       final a = await store.answers();
       final savedProfile = await store.getState('personality');
+      simpleThinking = (await store.getState('thinking_detail_level')) != 'detailed';
       await _restorePersonalitySession(a);
       preOrientationAnswer = await store.getState('pre_orientation_reflection');
       final dir = await getApplicationDocumentsDirectory();
@@ -845,6 +853,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     if (page == 2) return _memoryPage();
     if (page == 3) return _profilePage();
     if (page == 4) return _diagnosticsPage();
+    if (page == 5) return _thinkingPage();
     return ListView(padding: const EdgeInsets.all(18), children: [
       const Text('Settings', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
@@ -854,6 +863,8 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         ListTile(leading: const Icon(Icons.bookmark_outline), title: const Text('Memories'), subtitle: const Text('Information you have chosen to save'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 2)),
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.psychology_outlined), title: const Text('Developing mind'), subtitle: const Text('MyAI’s evolving personality foundation'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 3)),
+        const Divider(height: 1),
+        ListTile(leading: const Icon(Icons.psychology_alt_outlined), title: const Text('Thinking interface'), subtitle: const Text('See what MyAI is using and how it reached a response'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 5)),
         const Divider(height: 1),
         ListTile(leading: const Icon(Icons.build_circle_outlined), title: const Text('Diagnostics'), subtitle: const Text('Technical events and shareable test report'), trailing: const Icon(Icons.chevron_right), onTap: () => setState(() => page = 4)),
         const Divider(height: 1),
@@ -1016,6 +1027,73 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
           subtitle: Text(event['created_at'] as String),
         )),
       ]);
+
+  Future<void> _setThinkingDetail(bool simple) async {
+    setState(() => simpleThinking = simple);
+    await store.setState('thinking_detail_level', simple ? 'simple' : 'detailed');
+  }
+
+  Widget _thinkingPage() {
+    final snapshot = thinkingSnapshot;
+    return ListView(padding: const EdgeInsets.all(18), children: [
+      TextButton.icon(onPressed: () => setState(() => page = 1), icon: const Icon(Icons.arrow_back), label: const Text('Back to settings')),
+      const Text('MyAI thinking', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      const Text('See a clear summary of what MyAI is doing, which information it used and where it is uncertain. This is an explanation of its process, not private hidden reasoning.'),
+      const SizedBox(height: 16),
+      SegmentedButton<bool>(
+        segments: const [
+          ButtonSegment(value: true, label: Text('Simple'), icon: Icon(Icons.lightbulb_outline)),
+          ButtonSegment(value: false, label: Text('Detailed'), icon: Icon(Icons.subject)),
+        ],
+        selected: {simpleThinking},
+        onSelectionChanged: (selection) => _setThinkingDetail(selection.first),
+      ),
+      const SizedBox(height: 8),
+      Text(simpleThinking
+        ? 'Simple mode uses plain language and short explanations.'
+        : 'Detailed mode shows the available context, retrieved memories, evidence and uncertainty.'),
+      const SizedBox(height: 16),
+      if (snapshot == null)
+        const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('MyAI has not processed a chat message yet. Send a message and this page will show its latest thinking summary.')))
+      else ...[
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('CURRENT ACTIVITY', style: TextStyle(letterSpacing: 1.2, fontSize: 11, color: Colors.tealAccent)),
+          const SizedBox(height: 6),
+          Text(snapshot.activity, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          const Text('YOUR MESSAGE', style: TextStyle(letterSpacing: 1.2, fontSize: 11, color: Colors.tealAccent)),
+          const SizedBox(height: 4),
+          Text(snapshot.userQuestion),
+          const SizedBox(height: 12),
+          if (simpleThinking) ...[
+            const Text('In simple terms, MyAI checks your message, looks for useful saved information, considers its developing personality, then creates an answer. It should say when it does not know something rather than make up a real-life memory.'),
+            const SizedBox(height: 8),
+            Text(snapshot.retrievedMemories.isEmpty ? 'No relevant saved memories were found.' : 'It found ${snapshot.retrievedMemories.length} relevant saved memory item(s).'),
+            const SizedBox(height: 8),
+            const Text('Imagined memories are creative fiction only. They are never treated as real events.'),
+          ] else ...[
+            const Text('RETRIEVED MEMORIES', style: TextStyle(letterSpacing: 1.2, fontSize: 11, color: Colors.tealAccent)),
+            const SizedBox(height: 4),
+            if (snapshot.retrievedMemories.isEmpty) const Text('No directly relevant memories retrieved.'),
+            for (final memory in snapshot.retrievedMemories) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('• $memory')),
+            const SizedBox(height: 10),
+            const Text('PERSONALITY CONTEXT', style: TextStyle(letterSpacing: 1.2, fontSize: 11, color: Colors.tealAccent)),
+            const SizedBox(height: 4),
+            Text(snapshot.personalityContext.isEmpty ? 'No profile context available.' : snapshot.personalityContext),
+            const SizedBox(height: 10),
+            const Text('EVIDENCE USED', style: TextStyle(letterSpacing: 1.2, fontSize: 11, color: Colors.tealAccent)),
+            for (final item in snapshot.evidence) Text('• $item'),
+            const SizedBox(height: 10),
+            const Text('UNCERTAINTY / LIMITS', style: TextStyle(letterSpacing: 1.2, fontSize: 11, color: Colors.tealAccent)),
+            for (final item in snapshot.uncertainty) Text('• $item'),
+          ],
+          const SizedBox(height: 10),
+          Text('Updated: ${snapshot.updatedAt.toLocal()}', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+        ]))),
+      ],
+    ]);
+  }
 
   Widget _profilePage() => ListView(padding: const EdgeInsets.all(22), children: [
         TextButton.icon(onPressed: () => setState(() => page = 1), icon: const Icon(Icons.arrow_back), label: const Text('Back to settings')),
