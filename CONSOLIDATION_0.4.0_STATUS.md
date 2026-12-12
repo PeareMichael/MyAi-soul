@@ -146,3 +146,20 @@ All work remains on the isolated candidate branch. No protected master or indepe
 
 - Recent-context retrieval implementation: `718a446571b490bc33a6c12f9fdcb153787240a0`
 - Follow-up retrieval regression test: `883a40462e53cfc78955a7adcecf4ab7afdd844e`
+
+
+## Separate factual and imagined Memory stores (2026-12-12)
+
+Implemented on the isolated candidate branch:
+- Increased the local SQLite schema to version 3 and created a dedicated `imagined_memories` table.
+- Added an upgrade migration that moves previously labelled imagined records out of `memories` into `imagined_memories`, preserving topic, content and timestamp, then removes migrated rows from the factual table.
+- Implemented separate BODY persistence operations for loading, saving and deleting imagined memories.
+- Added separate factual and imagined-memory sections in the Memory screen, with distinct save and delete actions.
+- The chat Brain path continues to load only factual `memories`; imagined records are not passed into factual personal-history retrieval.
+- Factual and imagined saves use different interpretation instructions, and imagined records receive the mandatory fiction label.
+
+Validation still required:
+- Run Dart formatter, Flutter analyzer, all Flutter tests and Android build.
+- Test the v2-to-v3 migration against a copy of an existing database containing both labelled and ordinary memories.
+- Confirm Memory screen behaviour and factual retrieval isolation on the Xperia L3.
+- Source changes are candidate-only; no master promotion.
