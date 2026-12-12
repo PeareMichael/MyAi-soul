@@ -1,5 +1,3 @@
-import '../shared/module_data.dart';
-
 /// A user-facing summary of observable Brain activity. It deliberately
 /// excludes private hidden chain-of-thought.
 class BrainThinkingSnapshot {
