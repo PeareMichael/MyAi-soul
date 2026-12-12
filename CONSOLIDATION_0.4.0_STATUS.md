@@ -173,3 +173,16 @@ Validation still required:
 - The button is disabled when no imagined memories exist; the action also handles an empty store safely.
 - This action shares existing fictional records only; it does not fabricate a new personal event at share time.
 - Source-level fetch-back inspection performed. Flutter formatting, analysis, unit tests, Android build and device testing remain outstanding.
+
+## Opt-in fictional-memory conversation offers (2026-12-12)
+
+Implemented on the isolated candidate branch:
+- Added a dedicated Settings page for controlling spontaneous fictional-memory offers.
+- Added three persisted choices: Never, Occasionally (after every 5 successful user chats), and Often (after every 2 successful user chats). The default is Occasionally.
+- When the selected interval is reached and at least one imagined memory exists, MyAI displays a small in-chat offer with Share one and Not now actions.
+- MyAI does not automatically insert a story. The user must choose Share one.
+- Sharing continues to select only from the separate imagined_memories store and labels the story as fictional and not a real event.
+- Choosing Not now dismisses the offer. Changing the frequency clears any currently pending offer.
+- No offer appears if the imagined-memory store is empty.
+
+Validation: the source was updated on the candidate branch. Flutter formatting, Dart analysis, unit tests, Android build and Xperia L3 device testing have not been run. No protected master or independent module master was changed or promoted.
