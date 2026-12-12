@@ -292,7 +292,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     topicController.dispose();
     scrollController.dispose();
     platformSpeech.dispose();
-    brainPort.dispose();
+    bodyModules.brain.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -470,7 +470,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     setState(() { loadingModel = true; error = null; });
     try {
       await controller.loadModel(modelPath: modelPath!, threads: 2, contextSize: 1024, gpuLayers: 0);
-      await brainPort.initialize();
+      await bodyModules.brain.initialize();
       if (mounted) setState(() { loadingModel = false; modelLoaded = true; });
       await _recordDiagnostic('model', 'Local model loaded successfully.');
       final activePersonalityVersion = await store.getState('personality_generator_version');
@@ -729,7 +729,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     required List<BodyMemory> memories,
   }) async {
     final output = StringBuffer();
-    await for (final chunk in brainPort.respond(
+    await for (final chunk in bodyModules.brain.respond(
       conversation: conversation,
       userMessage: userMessage,
       developingProfile: profile,
