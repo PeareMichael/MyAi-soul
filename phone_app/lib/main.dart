@@ -16,6 +16,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'chat_reply.dart';
 import 'brain/foundation_brain_core.dart';
+import 'body/body_ports.dart';
 import 'shared/module_data.dart';
 import 'package:myai_personality_generator/myai_personality_generator.dart';
 
@@ -60,7 +61,7 @@ String normalizeCuriosityQuestion(String generated) {
   return question;
 }
 
-class LocalStore {
+class LocalStore implements BodyPersistencePort {
   late Database db;
 
   Future<void> open() async {
@@ -97,6 +98,42 @@ class LocalStore {
   Future<void> addMessage(String role, String body) => db.insert('messages', {'role': role, 'body': body, 'created_at': DateTime.now().toIso8601String()});
   Future<void> addDiagnostic(String category, String detail) => db.insert('diagnostics', {'category': category, 'detail': detail, 'created_at': DateTime.now().toIso8601String()});
   Future<List<Map<String, Object?>>> diagnostics({int limit = 60}) => db.query('diagnostics', orderBy: 'id DESC', limit: limit);
+
+  // BodyPersistencePort adapter: convert the existing SQLite records into
+  // module-neutral BODY data without exposing the database schema.
+  @override
+  Future<List<BodyChatMessage>> loadConversation({int limit = 80}) async {
+    final rows = await messages(limit: limit);
+    return rows.reversed.map((row) => BodyChatMessage(
+      role: row['role'] as String,
+      content: row['body'] as String,
+    )).toList();
+  }
+
+  @override
+  Future<void> saveMessage(BodyChatMessage message) =>
+      addMessage(message.role, message.content);
+
+  @override
+  Future<List<BodyMemory>> loadMemories() async {
+    final rows = await memories();
+    return rows.map((row) => BodyMemory(
+      id: row['id'] as int,
+      topic: row['topic'] as String,
+      content: row['body'] as String,
+      createdAt: DateTime.tryParse(row['created_at'] as String? ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+    )).toList();
+  }
+
+  @override
+  Future<void> saveMemory(String topic, String content) =>
+      addMemory(topic, content);
+
+  @override
+  Future<void> deleteMemory(int id) async {
+    await db.delete('memories', where: 'id=?', whereArgs: [id]);
+  }
 }
 
 void main() => runApp(const MyAiApp());
