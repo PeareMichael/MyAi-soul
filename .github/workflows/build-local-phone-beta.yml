@@ -2,7 +2,7 @@ name: Build MyAI Soul Android beta
 
 on:
   push:
-    branches: ["beta/**", "development/**", "integration/**"]
+    branches: ["beta/**", "development/**", "integration/**", "consolidation/**"]
     paths:
       - 'phone_app/**'
       - 'personality_generator_0_0_1/**'
