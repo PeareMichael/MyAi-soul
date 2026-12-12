@@ -14,6 +14,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'chat_reply.dart';
 import 'foundation_visual_spec.dart';
+import 'foundation_skin.dart';
 import 'brain/local_foundation_brain.dart';
 import 'brain/brain_thinking_snapshot.dart';
 import 'body/body_ports.dart';
@@ -297,17 +298,7 @@ class MyAiApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'MyAI Soul',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: FoundationVisualSpec.background,
-          colorScheme: ColorScheme.fromSeed(seedColor: FoundationVisualSpec.accent, brightness: Brightness.dark),
-          useMaterial3: true,
-          inputDecorationTheme: InputDecorationTheme(
-            filled: true,
-            fillColor: FoundationVisualSpec.inputFill,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(FoundationVisualSpec.inputRadius), borderSide: BorderSide.none),
-          ),
-        ),
+        theme: FoundationSkin.darkTheme,
         home: const FoundationHome(),
       );
 }
