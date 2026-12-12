@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myai_foundation/brain/local_foundation_brain.dart';
 import 'package:myai_foundation/shared/module_data.dart';
@@ -39,5 +41,61 @@ void main() {
 
     await brain.dispose();
     expect(await brain.status, BodyModuleStatus.disconnected);
+  });
+
+  test('an in-flight response cannot restore ready status after disposal', () async {
+    final generation = Completer<String>();
+    final brain = LocalFoundationBrain(
+      generate: (messages, {maxTokens = 220}) => generation.future,
+    );
+    await brain.initialize();
+
+    final response = brain.respond(
+      conversation: const [],
+      userMessage: 'What do you remember?',
+      developingProfile: '',
+      memories: const [],
+    ).toList();
+
+    // Allow the async generator to enter the injected model call.
+    await Future<void>.delayed(Duration.zero);
+    expect(await brain.status, BodyModuleStatus.busy);
+
+    await brain.dispose();
+    expect(await brain.status, BodyModuleStatus.disconnected);
+
+    generation.complete('Late response');
+    expect(await response, isEmpty);
+    expect(await brain.status, BodyModuleStatus.disconnected);
+  });
+
+  test('a disposed Brain cannot be reinitialized or used for another response', () async {
+    final brain = LocalFoundationBrain(
+      generate: (messages, {maxTokens = 220}) async => 'reply',
+    );
+    await brain.initialize();
+    await brain.dispose();
+
+    await expectLater(brain.initialize(), throwsStateError);
+    await expectLater(
+      brain.respond(
+        conversation: const [],
+        userMessage: 'Hello',
+        developingProfile: '',
+        memories: const [],
+      ).toList(),
+      throwsStateError,
+    );
+    expect(await brain.status, BodyModuleStatus.disconnected);
+  });
+
+  test('conversation prompt preserves unknown-answer and memory grounding rules', () {
+    final brain = LocalFoundationBrain(
+      generate: (messages, {maxTokens = 220}) async => 'reply',
+    );
+    final prompt = brain.testPromptForGrounding();
+    expect(prompt, contains('do not know from what they have taught'));
+    expect(prompt, contains('ask one clear question'));
+    expect(prompt, contains('Never invent, embellish or claim a user memory'));
   });
 }
