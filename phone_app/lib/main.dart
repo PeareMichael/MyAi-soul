@@ -4,8 +4,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
-import 'package:speech_to_text/speech_to_text.dart' as stt;
-import 'package:flutter_tts/flutter_tts.dart';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +15,7 @@ import 'package:sqflite/sqflite.dart';
 import 'chat_reply.dart';
 import 'brain/foundation_brain_core.dart';
 import 'body/body_ports.dart';
+import 'body/platform_body_speech.dart';
 import 'shared/module_data.dart';
 import 'package:myai_personality_generator/myai_personality_generator.dart';
 
@@ -172,8 +171,21 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   final brain = const FoundationBrainCore();
   PersonalityGeneratorSession personalitySession = PersonalityGeneratorSession();
   final controller = LlamaController();
-  final stt.SpeechToText speech = stt.SpeechToText();
-  final FlutterTts tts = FlutterTts();
+  late final PlatformBodySpeech speech = PlatformBodySpeech(
+    onStatus: (status) {
+      if ((status == 'notListening' || status == 'done') && mounted) {
+        setState(() => listening = false);
+      }
+    },
+    onError: (message) {
+      _recordDiagnostic('speech_error', 'Speech recognition error: $message.');
+      if (mounted) setState(() {
+        listening = false;
+        voiceMode = false;
+        error = 'Voice input error: $message';
+      });
+    },
+  );
   final answerController = TextEditingController();
   final chatController = TextEditingController();
   final memoryController = TextEditingController();
@@ -218,8 +230,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     memoryController.dispose();
     topicController.dispose();
     scrollController.dispose();
-    speech.stop();
-    tts.stop();
+    speech.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -240,40 +251,10 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
       await _recordDiagnostic('app', 'App opened; local database ready.');
       answered = personalitySession.orientationAnswers.length;
       userTurnCount = chatMessages.where((m) => m['role'] == 'user').length;
-      await tts.setLanguage('en-GB');
-      // Choose once, then keep the same UK-English voice across every launch.
-      try {
-        final savedVoice = await store.getState('tts_voice');
-        if (savedVoice != null) {
-          final decoded = jsonDecode(savedVoice);
-          if (decoded is Map) {
-            await tts.setVoice(Map<String, String>.from(decoded.map((key, value) => MapEntry(key.toString(), value.toString()))));
-          }
-        } else {
-          final voices = await tts.getVoices;
-          if (voices is List) {
-            final available = voices.whereType<Map>().toList();
-            final ukVoices = available.where((voice) {
-              final locale = (voice['locale'] ?? voice['language'] ?? '').toString().toLowerCase().replaceAll('_', '-');
-              return locale == 'en-gb' || locale.startsWith('en-gb-');
-            }).toList();
-            final englishVoices = available.where((voice) {
-              final locale = (voice['locale'] ?? voice['language'] ?? '').toString().toLowerCase();
-              return locale.startsWith('en');
-            }).toList();
-            final choices = ukVoices.isNotEmpty ? ukVoices : englishVoices;
-            if (choices.isNotEmpty) {
-              final selected = choices[math.Random().nextInt(choices.length)];
-              final voice = Map<String, String>.from(selected.map((key, value) => MapEntry(key.toString(), value.toString())));
-              await tts.setVoice(voice);
-              await store.setState('tts_voice', jsonEncode(voice));
-            }
-          }
-        }
-      } catch (_) {
-        // Keep Android's en-GB default if voice selection is unavailable.
-      }
-      await tts.awaitSpeakCompletion(true);
+      await speech.configureUkVoice(
+        loadSavedVoice: () => store.getState('tts_voice'),
+        saveVoice: (encodedVoice) => store.setState('tts_voice', encodedVoice),
+      );
       if (savedProfile != null) profile = savedProfile;
       if (modelPath != null) {
         await _loadModel();
@@ -332,60 +313,42 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
 
   Future<void> _toggleVoice() async {
     if (voiceMode && !listening) {
-      await tts.stop();
+      await speech.stopSpeaking();
       if (mounted) setState(() => voiceMode = false);
       await _recordDiagnostic('voice', 'Voice conversation mode turned off.');
       return;
     }
     if (listening) {
-      await speech.stop();
+      await speech.stopListening();
       if (mounted) setState(() { listening = false; voiceMode = false; });
       await _recordDiagnostic('voice', 'Voice input stopped by user.');
       return;
     }
     try {
-      speechAvailable = await speech.initialize(
-        onStatus: (status) {
-          if (status == 'notListening' || status == 'done') {
-            if (mounted) setState(() => listening = false);
-          }
-        },
-        onError: (failure) {
-          _recordDiagnostic('speech_error', 'Speech recognition error: ${failure.errorMsg}.');
-          if (mounted) setState(() { listening = false; voiceMode = false; error = 'Voice input error: ${failure.errorMsg}'; });
-        },
-      );
-      if (!speechAvailable) {
-        await _recordDiagnostic('speech_unavailable', 'Android speech recognition is unavailable.');
-        if (mounted) setState(() => error = 'Speech recognition is not available on this phone.');
-        return;
-      }
       if (mounted) setState(() { voiceMode = true; listening = true; error = null; });
-      await speech.listen(
-        localeId: 'en_GB',
-        listenFor: const Duration(seconds: 45),
-        pauseFor: const Duration(seconds: 3),
-        onResult: (result) {
-          if (result.finalResult && result.recognizedWords.trim().isNotEmpty) {
-            chatController.text = result.recognizedWords.trim();
-            if (mounted) setState(() => listening = false);
-            speech.stop();
-            _sendMessage();
-          }
-        },
-      );
+      await speech.startListening((transcript) async {
+        chatController.text = transcript;
+        if (mounted) setState(() => listening = false);
+        await speech.stopListening();
+        await _sendMessage();
+      });
+      speechAvailable = await speech.isAvailable;
       await _recordDiagnostic('voice', 'Voice input started.');
     } catch (e) {
       await _recordDiagnostic('speech_error', 'Could not start voice input (${e.runtimeType}).');
-      if (mounted) setState(() { listening = false; voiceMode = false; error = 'Could not start the microphone: $e'; });
+      if (mounted) setState(() {
+        listening = false;
+        voiceMode = false;
+        error = 'Could not start the microphone: $e';
+      });
     }
   }
 
   Future<void> _speakReply(String reply) async {
     try {
-      await tts.stop();
+      await speech.stopSpeaking();
       if (mounted) setState(() => speaking = true);
-      await tts.speak(reply);
+      await speech.speak(reply);
       if (mounted) setState(() => speaking = false);
       await _recordDiagnostic('voice_reply', 'Text-to-speech reply completed.');
     } catch (e) {
