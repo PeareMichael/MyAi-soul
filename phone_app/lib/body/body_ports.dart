@@ -12,9 +12,12 @@ abstract interface class BodyPersistencePort {
   Future<void> saveMessage(BodyChatMessage message);
   Future<List<BodyMemory>> loadMemories();
   Future<void> saveMemory(String topic, String content);
+  Future<void> saveMemoryWithProvenance({required String topic, required String rawSource, required String interpretedContent});
+  Future<BodyMemoryProvenance?> loadMemoryProvenance({required String memoryType, required int memoryId});
   Future<void> deleteMemory(int id);
   Future<List<BodyMemory>> loadImaginedMemories();
   Future<void> saveImaginedMemory(String topic, String content);
+  Future<void> saveImaginedMemoryWithProvenance({required String topic, required String rawSource, required String interpretedContent});
   Future<void> deleteImaginedMemory(int id);
 }
 
