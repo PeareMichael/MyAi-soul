@@ -117,3 +117,28 @@ Implemented on the isolated `consolidation/0.4.0-master-candidate` branch:
 - Updated Memory screen wording to explain this distinction.
 
 Validation status: source changes were fetched back from GitHub and key integration markers checked. Flutter formatting, Dart analysis, unit tests, Android build and Xperia L3 device testing have **not** been run. This remains candidate-branch work only; no master promotion has occurred.
+
+
+## Follow-up Brain review (2026-12-12)
+
+Further static review of the Brain and Thinking interface found and corrected:
+
+- Thinking-interface listener failures could previously escape the callback and interrupt response generation. The Brain now isolates listener exceptions; the latest snapshot remains readable and inference continues.
+- The Brain grounding regression test still expected obsolete wording from the earlier prompt. Updated it to assert the current grounding rule and mandatory imagined-memory label.
+- Retrieved Memory entries containing the exact imagined-memory label are now explicitly identified in the conversation prompt as fiction, not evidence of real user events. Added a regression test for this separation.
+- Added a regression test confirming a failing Thinking listener does not interrupt a response or leave the Brain busy.
+
+Static review observations still open:
+- Retrieval remains deterministic lexical overlap, not semantic retrieval. It can miss relevant memories phrased with different vocabulary.
+- The Brain currently searches using the latest user message only, rather than combining it with relevant preceding conversational context. Pronouns and follow-up references may therefore retrieve poorly.
+- Memory provenance and separate structured factual/imagined-memory storage remain unfinished at the BODY/database layer. Prompt-level labelling reduces confusion but is not a substitute for structured provenance.
+- Thinking snapshots report observable stages and context; they are not a faithful trace of hidden model reasoning.
+- No Flutter test, Dart analyzer, formatter, Android build or physical-device run has been performed. Added tests remain unexecuted.
+
+Latest follow-up commits:
+- Isolate Thinking UI listener failures: `30399712681b5ec36c86b5c908edb9e98528cbf3`
+- Update grounding and add listener-failure test: `51df805bd85886b868d4a7956f5560d484d877f8`
+- Classify retrieved imagined memories as fiction: `1a76fb9c1e593b99764de61cc4134cfe15db22af`
+- Test imagined-memory retrieval separation: `acf9928084fc2422e5ffd3781797a8ac5f5ce4b7`
+
+All work remains on the isolated candidate branch. No protected master or independent module master has been changed or promoted.
