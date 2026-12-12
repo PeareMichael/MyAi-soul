@@ -14,6 +14,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'chat_reply.dart';
 import 'brain/foundation_brain_core.dart';
+import 'brain/local_foundation_brain.dart';
 import 'body/body_ports.dart';
 import 'body/platform_body_speech.dart';
 import 'shared/module_data.dart';
@@ -169,6 +170,10 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
   final store = LocalStore();
   late final BodyPersistencePort persistence = store;
   final brain = const FoundationBrainCore();
+  late final BrainPort brainPort = LocalFoundationBrain(
+    generate: (messages, {maxTokens = 220}) =>
+        _generateChatReply(messages, maxTokens: maxTokens),
+  );
   PersonalityGeneratorSession personalitySession = PersonalityGeneratorSession();
   final controller = LlamaController();
   late final PlatformBodySpeech platformSpeech = PlatformBodySpeech(
@@ -232,6 +237,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     topicController.dispose();
     scrollController.dispose();
     platformSpeech.dispose();
+    brainPort.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -405,6 +411,7 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     setState(() { loadingModel = true; error = null; });
     try {
       await controller.loadModel(modelPath: modelPath!, threads: 2, contextSize: 1024, gpuLayers: 0);
+      await brainPort.initialize();
       if (mounted) setState(() { loadingModel = false; modelLoaded = true; });
       await _recordDiagnostic('model', 'Local model loaded successfully.');
       final activePersonalityVersion = await store.getState('personality_generator_version');
@@ -635,9 +642,9 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
     await _recordDiagnostic('personality', 'Personality Generator 0.0.1 core created from all 41 source Q&A pairs.');
   }
 
-  Future<String> _generateChatReply(List<ChatMessage> messages) async {
+  Future<String> _generateChatReply(List<ChatMessage> messages, {int maxTokens = 220}) async {
     final first = messages.isNotEmpty ? messages.first : null;
-    final reply = await _generate(messages);
+    final reply = await _generate(messages, maxTokens: maxTokens);
     if (!isGenericRefusal(reply)) return reply;
 
     // Some small local models over-refuse ordinary conversation. Retry once
@@ -652,9 +659,28 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
             'If it is a greeting, greet the user.',
       );
     }
-    final retry = await _generate(retryMessages);
+    final retry = await _generate(retryMessages, maxTokens: maxTokens);
     if (!isGenericRefusal(retry)) return retry;
     return "I'm here. I couldn't form a useful reply just then. Could you try saying that another way?";
+  }
+
+  Future<String> _collectBrainReply({
+    required List<BodyChatMessage> conversation,
+    required String userMessage,
+    required List<BodyMemory> memories,
+  }) async {
+    final output = StringBuffer();
+    await for (final chunk in brainPort.respond(
+      conversation: conversation,
+      userMessage: userMessage,
+      developingProfile: profile,
+      memories: memories,
+    )) {
+      output.write(chunk);
+    }
+    final reply = output.toString().trim();
+    if (reply.isEmpty) throw StateError('Brain returned an empty response.');
+    return reply;
   }
 
   Future<void> _sendMessage() async {
@@ -675,15 +701,15 @@ class _FoundationHomeState extends State<FoundationHome> with SingleTickerProvid
         content: m['body'] as String,
         createdAt: DateTime.tryParse(m['created_at'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
       )).toList();
-      final retrieved = brain.retrieve(query: text, memories: brainMemories, limit: 5);
-      final systemPrompt = brain.buildConversationSystemPrompt(developingProfile: profile, relevantMemories: retrieved);
-      final messages = <ChatMessage>[
-        ChatMessage(role: 'system', content: systemPrompt),
-      ];
-      for (final m in recent) {
-        messages.add(ChatMessage(role: m['role'] as String, content: m['body'] as String));
-      }
-      final reply = greetingReply(text) ?? await _generateChatReply(messages);
+      final conversation = recent.map((m) => BodyChatMessage(
+        role: m['role'] as String,
+        content: m['body'] as String,
+      )).toList();
+      final reply = greetingReply(text) ?? await _collectBrainReply(
+        conversation: conversation,
+        userMessage: text,
+        memories: brainMemories,
+      );
       await _recordDiagnostic('chat_success', 'Text chat reply generated successfully.');
       await persistence.saveMessage(BodyChatMessage(role: 'assistant', content: reply));
       if (mounted) setState(() => chatMessages.add({'role': 'assistant', 'body': reply}));
